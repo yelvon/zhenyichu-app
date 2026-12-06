@@ -65,23 +65,35 @@ export default function WardrobeScreen() {
     setSubcategory(label);
   }, []);
 
-  const renderItem = useCallback(({ item }: { item: WardrobeItem }) => {
-    return (
-      <View style={styles.cardWrap}>
-        <ItemCard
-          name={item.name}
-          subcategory={item.subcategory}
-          price={item.price}
-          status={item.status}
-          seasonsLabel={item.seasons.join(' · ')}
-          gradientFrom={item.gradient[0]}
-          gradientTo={item.gradient[1]}
-          tileHeight={item.tileHeight}
-          imageUri={item.imageUri}
-        />
-      </View>
-    );
-  }, []);
+  const onPressItem = useCallback(
+    (id: string) => {
+      router.push({ pathname: '/item/[id]', params: { id } });
+    },
+    [router],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: WardrobeItem }) => {
+      return (
+        <View style={styles.cardWrap}>
+          <ItemCard
+            id={item.id}
+            onPressItem={onPressItem}
+            name={item.name}
+            subcategory={item.subcategory}
+            price={item.price}
+            status={item.status}
+            seasonsLabel={item.seasons.join(' · ')}
+            gradientFrom={item.gradient[0]}
+            gradientTo={item.gradient[1]}
+            tileHeight={item.tileHeight}
+            imageUri={item.imageUri}
+          />
+        </View>
+      );
+    },
+    [onPressItem],
+  );
 
   const keyExtractor = useCallback((item: WardrobeItem) => item.id, []);
 

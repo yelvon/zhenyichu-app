@@ -25,11 +25,39 @@ export interface WardrobeItem {
   price: number;
   seasons: Season[];
   status: ItemStatus;
-  /** 用户在添加页选的本地照片 URI；演示数据没有照片，走渐变占位 */
+  /** 品牌（可选） */
+  brand?: string;
+  /** 购入日期 YYYY-MM-DD（可选） */
+  purchaseDate?: string;
+  /** 备注（可选） */
+  note?: string;
+  /** 首饰材质等补充（可选，如金/银/珍珠） */
+  material?: string;
+  /** 换季收纳箱号（status=换季收纳 时用） */
+  storageBox?: string;
+  /** 借给谁（status=借出 时用） */
+  lentTo?: string;
+  /**
+   * 照片相对路径（相对 App documentDirectory，如 photos/xxx.jpg）。
+   * 数据库只存这个相对路径；演示数据没有照片，走渐变占位。
+   */
+  photoPath?: string;
+  /** 展示用绝对 URI，由 photoPath 在本机拼出，不入库 */
   imageUri?: string;
   /** 瀑布流不等高：占位块高度（px） */
   tileHeight: number;
   isDemo?: boolean;
+  createdAt?: number;
+  updatedAt?: number;
+}
+
+/** 穿搭组合（Look）：多件单品组一套，同样只存本机 SQLite */
+export interface Outfit {
+  id: string;
+  name: string;
+  itemIds: string[];
+  createdAt: number;
+  updatedAt: number;
 }
 
 export const CATEGORIES: Category[] = ['服装', '鞋子', '包包', '首饰'];

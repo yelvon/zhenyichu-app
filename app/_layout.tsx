@@ -20,6 +20,11 @@ export default function RootLayout() {
           name="add"
           options={{ presentation: 'modal', headerShown: false }}
         />
+        <Stack.Screen name="item/[id]" />
+        <Stack.Screen
+          name="item/edit/[id]"
+          options={{ presentation: 'modal', headerShown: false }}
+        />
       </Stack>
     </WardrobeProvider>
   );

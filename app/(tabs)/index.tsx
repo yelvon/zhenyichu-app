@@ -33,7 +33,7 @@ const CATEGORY_UNITS: Record<Category, string> = {
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { items } = useWardrobe();
+  const { items, outfits } = useWardrobe();
   const [outfitIndex, setOutfitIndex] = useState(0);
 
   const counts = useMemo(() => {
@@ -44,7 +44,19 @@ export default function HomeScreen() {
     return map;
   }, [items]);
 
-  const outfit = DEMO_OUTFITS[outfitIndex % DEMO_OUTFITS.length];
+  // 今日穿搭：优先展示已保存的穿搭组合，没有时保持演示轮换
+  const savedOutfit =
+    outfits.length > 0 ? outfits[outfitIndex % outfits.length] : undefined;
+  const outfit = savedOutfit
+    ? {
+        title: savedOutfit.name,
+        items:
+          savedOutfit.itemIds
+            .map((itemId) => items.find((item) => item.id === itemId)?.name)
+            .filter(Boolean)
+            .join(' · ') || '这套组合里的单品已不在衣橱里啦',
+      }
+    : DEMO_OUTFITS[outfitIndex % DEMO_OUTFITS.length];
 
   const goCategory = useCallback(
     (category: Category) => {
@@ -54,23 +66,35 @@ export default function HomeScreen() {
   );
 
   // 列表回调提到列表根部一份（list-performance-callbacks），renderItem 用 useCallback 稳定引用
-  const renderItem = useCallback(({ item }: { item: WardrobeItem }) => {
-    return (
-      <View style={styles.cardWrap}>
-        <ItemCard
-          name={item.name}
-          subcategory={item.subcategory}
-          price={item.price}
-          status={item.status}
-          seasonsLabel={item.seasons.join(' · ')}
-          gradientFrom={item.gradient[0]}
-          gradientTo={item.gradient[1]}
-          tileHeight={item.tileHeight}
-          imageUri={item.imageUri}
-        />
-      </View>
-    );
-  }, []);
+  const onPressItem = useCallback(
+    (id: string) => {
+      router.push({ pathname: '/item/[id]', params: { id } });
+    },
+    [router],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: WardrobeItem }) => {
+      return (
+        <View style={styles.cardWrap}>
+          <ItemCard
+            id={item.id}
+            onPressItem={onPressItem}
+            name={item.name}
+            subcategory={item.subcategory}
+            price={item.price}
+            status={item.status}
+            seasonsLabel={item.seasons.join(' · ')}
+            gradientFrom={item.gradient[0]}
+            gradientTo={item.gradient[1]}
+            tileHeight={item.tileHeight}
+            imageUri={item.imageUri}
+          />
+        </View>
+      );
+    },
+    [onPressItem],
+  );
 
   const keyExtractor = useCallback((item: WardrobeItem) => item.id, []);
 

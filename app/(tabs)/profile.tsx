@@ -1,74 +1,217 @@
-import { useMemo } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useWardrobe } from '../../src/context/WardrobeContext';
+import { CATEGORIES } from '../../src/data/demoItems';
+import { exportBackup, pickBackupFile } from '../../src/lib/backup';
 import { colors, radius, softShadow, spacing } from '../../src/theme';
 
-/** 我的页占位：衣橱小统计 + 演示数据一键清空 + 后续功能说明 */
+/**
+ * 我的页：真实统计 + 本地备份导出/导入 + 清空演示 + 隐私说明。
+ * 备份是单个 JSON 文件（照片 base64 内嵌），经系统分享/选文件由用户处置，
+ * 无任何云端环节。
+ */
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { items, clearDemoItems, hasDemoItems } = useWardrobe();
+  const { items, outfits, clearDemoItems, hasDemoItems, importBackup } =
+    useWardrobe();
+  const [busy, setBusy] = useState(false);
 
   const totalValue = useMemo(
     () => items.reduce((sum, item) => sum + item.price, 0),
     [items],
   );
 
-  const confirmClearDemo = () => {
+  const categoryCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of items) {
+      map.set(item.category, (map.get(item.category) ?? 0) + 1);
+    }
+    return map;
+  }, [items]);
+
+  const confirmClearDemo = useCallback(() => {
     Alert.alert(
       '清空演示数据？',
-      '演示单品会被全部删掉，你自己添加的单品会保留。这个操作不能撤销。',
+      '演示单品会被全部删掉，你自己添加的单品会保留，重启也不会再出现。这个操作不能撤销。',
       [
         { text: '再想想', style: 'cancel' },
-        { text: '清空', style: 'destructive', onPress: clearDemoItems },
+        {
+          text: '清空',
+          style: 'destructive',
+          onPress: () => {
+            void clearDemoItems();
+          },
+        },
       ],
     );
-  };
+  }, [clearDemoItems]);
+
+  const onExport = useCallback(async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await exportBackup(items, outfits);
+    } catch (error) {
+      Alert.alert(
+        '导出没成功',
+        error instanceof Error ? error.message : '备份文件没能生成，再试一次吧。',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, items, outfits]);
+
+  const onImport = useCallback(async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const backup = await pickBackupFile();
+      if (!backup) return;
+      Alert.alert(
+        '导入这份备份？',
+        `备份里有 ${backup.items.length} 件单品、${backup.outfits.length} 套穿搭。\n\n覆盖恢复：删掉本机现在的全部单品和组合，用备份替换。\n合并导入：保留现在的，只新增备份里没有的（同 id 跳过）。`,
+        [
+          { text: '取消', style: 'cancel' },
+          {
+            text: '合并导入',
+            onPress: async () => {
+              const result = await importBackup(backup, 'merge');
+              Alert.alert(
+                '合并完成',
+                `新增 ${result.addedItems} 件单品、${result.addedOutfits} 套穿搭。`,
+              );
+            },
+          },
+          {
+            text: '覆盖恢复',
+            style: 'destructive',
+            onPress: async () => {
+              const result = await importBackup(backup, 'replace');
+              Alert.alert(
+                '恢复完成',
+                `已恢复 ${result.addedItems} 件单品、${result.addedOutfits} 套穿搭。`,
+              );
+            },
+          },
+        ],
+      );
+    } catch (error) {
+      Alert.alert(
+        '导入没成功',
+        error instanceof Error ? error.message : '这份备份读不出来，再试一次吧。',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, importBackup]);
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <Text style={styles.title}>我的</Text>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, 16) + 16 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={styles.title}>我的</Text>
 
-      <View style={styles.statsCard}>
-        <View style={styles.stat}>
-          <Text style={styles.statValue}>{items.length}</Text>
-          <Text style={styles.statLabel}>件单品</Text>
+        <View style={styles.statsCard}>
+          <View style={styles.stat}>
+            <Text style={styles.statValue}>{items.length}</Text>
+            <Text style={styles.statLabel}>件单品</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.stat}>
+            <Text style={styles.statValue}>{outfits.length}</Text>
+            <Text style={styles.statLabel}>套穿搭</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.stat}>
+            <Text style={styles.statValue}>¥{totalValue}</Text>
+            <Text style={styles.statLabel}>衣橱总价值</Text>
+          </View>
         </View>
-        <View style={styles.statDivider} />
-        <View style={styles.stat}>
-          <Text style={styles.statValue}>¥{totalValue}</Text>
-          <Text style={styles.statLabel}>衣橱总价值</Text>
-        </View>
-      </View>
 
-      {hasDemoItems ? (
+        <View style={styles.categoryCard}>
+          {CATEGORIES.map((category) => (
+            <View key={category} style={styles.categoryRow}>
+              <Text style={styles.categoryName}>{category}</Text>
+              <Text style={styles.categoryCount}>
+                {categoryCounts.get(category) ?? 0} 件
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        <Text style={styles.sectionTitle}>本地备份</Text>
         <Pressable
           accessibilityRole="button"
-          onPress={confirmClearDemo}
+          onPress={onExport}
           style={({ pressed }) => [styles.actionRow, pressed ? styles.pressed : null]}
         >
-          <Text style={styles.actionText}>清空演示数据</Text>
-          <Text style={styles.actionHint}>只删演示单品，保留你添加的</Text>
+          <Ionicons name="share-outline" size={22} color={colors.primary} />
+          <View style={styles.actionTextWrap}>
+            <Text style={styles.actionText}>导出备份文件</Text>
+            <Text style={styles.actionHint}>
+              单品和照片打包成一个 JSON 文件，由你保存到想放的地方
+            </Text>
+          </View>
         </Pressable>
-      ) : null}
+        <Pressable
+          accessibilityRole="button"
+          onPress={onImport}
+          style={({ pressed }) => [styles.actionRow, pressed ? styles.pressed : null]}
+        >
+          <Ionicons name="download-outline" size={22} color={colors.primary} />
+          <View style={styles.actionTextWrap}>
+            <Text style={styles.actionText}>导入备份文件</Text>
+            <Text style={styles.actionHint}>
+              选一份之前导出的备份，可覆盖恢复或合并导入
+            </Text>
+          </View>
+        </Pressable>
 
-      <View style={styles.placeholder}>
-        <Text style={styles.placeholderTitle}>更多功能在路上</Text>
-        <Text style={styles.placeholderText}>
-          贵重物品保险箱、主题换肤、本地备份导出/导入都在排期里。数据默认只存这台手机，不用注册登录。
-        </Text>
-      </View>
+        {hasDemoItems ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={confirmClearDemo}
+            style={({ pressed }) => [styles.actionRow, pressed ? styles.pressed : null]}
+          >
+            <Ionicons name="trash-outline" size={22} color={colors.primary} />
+            <View style={styles.actionTextWrap}>
+              <Text style={styles.actionText}>清空演示数据</Text>
+              <Text style={styles.actionHint}>
+                只删演示单品，保留你添加的，重启不会再出现
+              </Text>
+            </View>
+          </Pressable>
+        ) : null}
+
+        <View style={styles.privacyCard}>
+          <Ionicons name="lock-closed-outline" size={20} color={colors.primaryDeep} />
+          <Text style={styles.privacyText}>
+            数据只存这台手机，不上传云端、不用注册登录。
+          </Text>
+        </View>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.background,
-    paddingHorizontal: spacing.screenHorizontal,
-  },
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: { paddingHorizontal: spacing.screenHorizontal },
   title: { fontSize: 26, fontWeight: '700', color: colors.text, marginTop: 12 },
   statsCard: {
     flexDirection: 'row',
@@ -82,26 +225,48 @@ const styles = StyleSheet.create({
   statValue: { fontSize: 22, fontWeight: '700', color: colors.primaryDeep },
   statLabel: { fontSize: 13, color: colors.textSecondary },
   statDivider: { width: 1, backgroundColor: colors.borderSoft },
+  categoryCard: {
+    backgroundColor: colors.primarySofter,
+    borderRadius: radius.card,
+    padding: 16,
+    marginTop: 14,
+    gap: 12,
+  },
+  categoryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  categoryName: { fontSize: 15, fontWeight: '600', color: colors.text },
+  categoryCount: { fontSize: 14, color: colors.textSecondary },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.text,
+    marginTop: spacing.sectionGap,
+    marginBottom: 12,
+  },
   actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
     backgroundColor: colors.primarySoft,
     borderRadius: radius.cardSmall,
     padding: 16,
-    marginTop: spacing.sectionGap,
+    marginBottom: 10,
   },
+  actionTextWrap: { flex: 1 },
   actionText: { fontSize: 16, fontWeight: '600', color: colors.primaryDeep },
-  actionHint: { fontSize: 13, color: colors.textSecondary, marginTop: 4 },
+  actionHint: { fontSize: 13, color: colors.textSecondary, marginTop: 4, lineHeight: 19 },
   pressed: { opacity: 0.75 },
-  placeholder: {
-    marginTop: spacing.sectionGap,
+  privacyCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     backgroundColor: colors.primarySofter,
     borderRadius: radius.card,
-    padding: 18,
+    padding: 16,
+    marginTop: 14,
   },
-  placeholderTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
-  placeholderText: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    marginTop: 8,
-    lineHeight: 21,
-  },
+  privacyText: { flex: 1, fontSize: 14, color: colors.text, lineHeight: 21 },
 });

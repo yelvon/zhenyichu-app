@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -11,6 +11,8 @@ import { colors, radius, softShadow } from '../theme';
  * 无照片时用渐变块 + 品类文字占位，绝不引用外网图片。
  */
 interface ItemCardProps {
+  id: string;
+  onPressItem?: (id: string) => void;
   name: string;
   subcategory: string;
   price: number;
@@ -23,6 +25,8 @@ interface ItemCardProps {
 }
 
 export const ItemCard = memo(function ItemCard({
+  id,
+  onPressItem,
   name,
   subcategory,
   price,
@@ -34,7 +38,12 @@ export const ItemCard = memo(function ItemCard({
   imageUri,
 }: ItemCardProps) {
   return (
-    <View style={styles.card}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      onPress={onPressItem ? () => onPressItem(id) : undefined}
+      style={({ pressed }) => [styles.card, pressed ? styles.pressed : null]}
+    >
       {imageUri ? (
         <Image
           source={{ uri: imageUri }}
@@ -59,7 +68,7 @@ export const ItemCard = memo(function ItemCard({
         </Text>
         <Text style={styles.meta}>{seasonsLabel}</Text>
       </View>
-    </View>
+    </Pressable>
   );
 });
 
@@ -84,6 +93,7 @@ const styles = StyleSheet.create({
     letterSpacing: 4,
   },
   body: { paddingHorizontal: 12, paddingVertical: 10 },
+  pressed: { opacity: 0.85 },
   name: { fontSize: 15, fontWeight: '600', color: colors.text },
   meta: { fontSize: 12, color: colors.textSecondary, marginTop: 3 },
 });

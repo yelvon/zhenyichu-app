@@ -29,7 +29,9 @@
           "photosPermission": "珍衣橱需要访问相册，帮你给单品选一张照片。",
           "cameraPermission": "珍衣橱需要使用相机，帮你拍下单品照片。"
         }
-      ]
+      ],
+      "expo-sqlite",
+      "expo-sharing"
     ],
     "scheme": "zhenyichu"
   }
