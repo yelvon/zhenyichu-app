@@ -1,0 +1,244 @@
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ItemCard } from '../../src/components/ItemCard';
+import { useWardrobe } from '../../src/context/WardrobeContext';
+import {
+  CATEGORIES,
+  DEMO_OUTFITS,
+  type Category,
+  type WardrobeItem,
+} from '../../src/data/demoItems';
+import { colors, radius, softShadow, spacing } from '../../src/theme';
+
+const CATEGORY_ICONS: Record<Category, React.ComponentProps<typeof Ionicons>['name']> = {
+  服装: 'shirt-outline',
+  鞋子: 'footsteps-outline',
+  包包: 'bag-handle-outline',
+  首饰: 'diamond-outline',
+};
+
+const CATEGORY_UNITS: Record<Category, string> = {
+  服装: '件',
+  鞋子: '双',
+  包包: '个',
+  首饰: '件',
+};
+
+export default function HomeScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { items } = useWardrobe();
+  const [outfitIndex, setOutfitIndex] = useState(0);
+
+  const counts = useMemo(() => {
+    const map = new Map<Category, number>();
+    for (const item of items) {
+      map.set(item.category, (map.get(item.category) ?? 0) + 1);
+    }
+    return map;
+  }, [items]);
+
+  const outfit = DEMO_OUTFITS[outfitIndex % DEMO_OUTFITS.length];
+
+  const goCategory = useCallback(
+    (category: Category) => {
+      router.push({ pathname: '/(tabs)/wardrobe', params: { category } });
+    },
+    [router],
+  );
+
+  // 列表回调提到列表根部一份（list-performance-callbacks），renderItem 用 useCallback 稳定引用
+  const renderItem = useCallback(({ item }: { item: WardrobeItem }) => {
+    return (
+      <View style={styles.cardWrap}>
+        <ItemCard
+          name={item.name}
+          subcategory={item.subcategory}
+          price={item.price}
+          status={item.status}
+          seasonsLabel={item.seasons.join(' · ')}
+          gradientFrom={item.gradient[0]}
+          gradientTo={item.gradient[1]}
+          tileHeight={item.tileHeight}
+          imageUri={item.imageUri}
+        />
+      </View>
+    );
+  }, []);
+
+  const keyExtractor = useCallback((item: WardrobeItem) => item.id, []);
+
+  const header = (
+    <View>
+      <Text style={styles.greeting}>早上好，今天穿什么？</Text>
+      <Text style={styles.subtitle}>珍衣橱 · 我的衣橱</Text>
+
+      <Pressable
+        accessibilityRole="search"
+        onPress={() => goCategory('服装')}
+        style={({ pressed }) => [styles.searchPill, pressed ? styles.pressed : null]}
+      >
+        <Ionicons name="search-outline" size={18} color={colors.textMuted} />
+        <Text style={styles.searchPlaceholder}>搜索衣服、鞋包、首饰</Text>
+      </Pressable>
+
+      <LinearGradient
+        colors={colors.gradientHero}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.hero}
+      >
+        <View style={styles.heroTopRow}>
+          <Text style={styles.heroTitle}>{outfit.title}</Text>
+          <View style={styles.heroBadge}>
+            <Text style={styles.heroBadgeText}>今日精选</Text>
+          </View>
+        </View>
+        <Text style={styles.heroItems}>{outfit.items}</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setOutfitIndex((i) => i + 1)}
+          style={({ pressed }) => [styles.heroButton, pressed ? styles.pressed : null]}
+        >
+          <Ionicons name="refresh-outline" size={15} color="#FFFFFF" />
+          <Text style={styles.heroButtonText}>换一套</Text>
+        </Pressable>
+      </LinearGradient>
+
+      <View style={styles.categoryRow}>
+        {CATEGORIES.map((category) => (
+          <Pressable
+            key={category}
+            accessibilityRole="button"
+            onPress={() => goCategory(category)}
+            style={({ pressed }) => [
+              styles.categoryBlock,
+              pressed ? styles.pressed : null,
+            ]}
+          >
+            <Ionicons name={CATEGORY_ICONS[category]} size={24} color={colors.primary} />
+            <Text style={styles.categoryName}>{category}</Text>
+            <Text style={styles.categoryCount}>
+              {counts.get(category) ?? 0}
+              {CATEGORY_UNITS[category]}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>我的单品</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/(tabs)/wardrobe')}
+        >
+          <Text style={styles.sectionLink}>查看全部 ›</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <FlashList
+        data={items}
+        renderItem={renderItem}
+        keyExtractor={keyExtractor}
+        numColumns={2}
+        masonry
+        ListHeaderComponent={header}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  listContent: { paddingHorizontal: spacing.screenHorizontal, paddingBottom: 24 },
+  greeting: {
+    fontSize: 30,
+    fontWeight: '700',
+    color: colors.primary,
+    marginTop: 12,
+  },
+  subtitle: { fontSize: 14, color: colors.textSecondary, marginTop: 6 },
+  searchPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.inputBackground,
+    borderRadius: radius.input,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    marginTop: 16,
+    alignSelf: 'flex-start',
+    paddingRight: 28,
+  },
+  searchPlaceholder: { fontSize: 14, color: colors.textMuted },
+  pressed: { opacity: 0.75 },
+  hero: {
+    borderRadius: radius.card,
+    padding: 18,
+    marginTop: 18,
+    minHeight: 170,
+    ...softShadow,
+  },
+  heroTopRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  heroTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
+  heroBadge: {
+    backgroundColor: colors.primary,
+    borderRadius: radius.chip,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  heroBadgeText: { fontSize: 11, color: '#FFFFFF' },
+  heroItems: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    marginTop: 12,
+    lineHeight: 21,
+    maxWidth: '78%',
+  },
+  heroButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.primary,
+    borderRadius: radius.chip,
+    paddingHorizontal: 16,
+    minHeight: 36,
+    alignSelf: 'flex-end',
+    justifyContent: 'center',
+    marginTop: 14,
+  },
+  heroButtonText: { fontSize: 14, color: '#FFFFFF', fontWeight: '600' },
+  categoryRow: { flexDirection: 'row', gap: 10, marginTop: spacing.sectionGap },
+  categoryBlock: {
+    flex: 1,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.cardSmall,
+    alignItems: 'center',
+    paddingVertical: 16,
+    gap: 5,
+  },
+  categoryName: { fontSize: 15, fontWeight: '600', color: colors.text },
+  categoryCount: { fontSize: 12, color: colors.textSecondary },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.sectionGap,
+    marginBottom: 12,
+  },
+  sectionTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
+  sectionLink: { fontSize: 14, color: colors.primaryDeep },
+  cardWrap: { paddingHorizontal: 5 },
+});

@@ -1,0 +1,92 @@
+/**
+ * 单品数据模型 + 演示数据。
+ *
+ * ⚠️ 本文件里的 DEMO_ITEMS 是演示数据，只用于第一版 UI 预览和联调，
+ * 不是用户的真实衣橱。在「我的」页点「清空演示数据」即可一键清掉
+ * （见 WardrobeContext.clearDemoItems），真实使用时应从空衣橱开始。
+ * 组件里不要散落示例数据，统一从这里取。
+ */
+
+export type Category = '服装' | '鞋子' | '包包' | '首饰';
+
+export type Season = '春' | '夏' | '秋' | '冬';
+
+export type ItemStatus = '在家' | '换季收纳' | '送洗中' | '维修中' | '借出';
+
+export interface WardrobeItem {
+  id: string;
+  name: string;
+  category: Category;
+  subcategory: string;
+  /** 展示用主色名，如「驼色」 */
+  colorName: string;
+  /** 占位渐变（无照片时用纯色/渐变块 + 品类文字，不引用任何外网图片） */
+  gradient: readonly [string, string];
+  price: number;
+  seasons: Season[];
+  status: ItemStatus;
+  /** 用户在添加页选的本地照片 URI；演示数据没有照片，走渐变占位 */
+  imageUri?: string;
+  /** 瀑布流不等高：占位块高度（px） */
+  tileHeight: number;
+  isDemo?: boolean;
+}
+
+export const CATEGORIES: Category[] = ['服装', '鞋子', '包包', '首饰'];
+
+/** 二级类目按一级类目分组；筛选时必须精确匹配 subcategory */
+export const SUBCATEGORIES: Record<Category, string[]> = {
+  服装: ['大衣', '外套', '毛衣', '连衣裙', '上衣', '裤子', '裙子'],
+  鞋子: ['高跟鞋', '单鞋', '运动鞋', '靴子', '凉鞋'],
+  包包: ['手提包', '斜挎包', '托特包', '钱包'],
+  首饰: ['项链', '耳饰', '手链', '戒指'],
+};
+
+export const ALL_SEASONS: Season[] = ['春', '夏', '秋', '冬'];
+
+export const ALL_STATUSES: ItemStatus[] = ['在家', '换季收纳', '送洗中', '维修中', '借出'];
+
+export interface ColorOption {
+  name: string;
+  hex: string;
+  gradient: readonly [string, string];
+}
+
+export const COLOR_OPTIONS: ColorOption[] = [
+  { name: '驼色', hex: '#C8A165', gradient: ['#E3C491', '#C8A165'] },
+  { name: '黑色', hex: '#2B2326', gradient: ['#5A5054', '#2B2326'] },
+  { name: '白色', hex: '#FFFFFF', gradient: ['#FDFBF9', '#EDE6E1'] },
+  { name: '米色', hex: '#E8DCC8', gradient: ['#F3EAD9', '#E0D0B4'] },
+  { name: '灰色', hex: '#A8A3A6', gradient: ['#CFCACC', '#A8A3A6'] },
+  { name: '粉色', hex: '#F2A7BC', gradient: ['#FBD3DE', '#F2A7BC'] },
+  { name: '红色', hex: '#C93A4B', gradient: ['#E06877', '#C93A4B'] },
+  { name: '金色', hex: '#D4AF37', gradient: ['#EBD48A', '#D4AF37'] },
+];
+
+const demo = (
+  item: Omit<WardrobeItem, 'isDemo'>,
+): WardrobeItem => ({ ...item, isDemo: true });
+
+export const DEMO_ITEMS: WardrobeItem[] = [
+  demo({ id: 'demo-1', name: '驼色长款大衣', category: '服装', subcategory: '大衣', colorName: '驼色', gradient: ['#E3C491', '#C8A165'], price: 1299, seasons: ['秋', '冬'], status: '在家', tileHeight: 196 }),
+  demo({ id: 'demo-2', name: '奶油羊毛大衣', category: '服装', subcategory: '大衣', colorName: '米色', gradient: ['#F3EAD9', '#E0D0B4'], price: 1580, seasons: ['秋', '冬'], status: '在家', tileHeight: 158 }),
+  demo({ id: 'demo-3', name: '米色经典大衣', category: '服装', subcategory: '大衣', colorName: '米色', gradient: ['#EFE3D2', '#D9C4A5'], price: 999, seasons: ['秋', '冬'], status: '换季收纳', tileHeight: 210 }),
+  demo({ id: 'demo-4', name: '千鸟格大衣', category: '服装', subcategory: '大衣', colorName: '黑色', gradient: ['#8E888C', '#4A4448'], price: 1160, seasons: ['秋', '冬'], status: '在家', tileHeight: 176 }),
+  demo({ id: 'demo-5', name: '慵懒粉色针织毛衣', category: '服装', subcategory: '毛衣', colorName: '粉色', gradient: ['#FBD3DE', '#F2A7BC'], price: 199, seasons: ['秋', '冬'], status: '在家', tileHeight: 150 }),
+  demo({ id: 'demo-6', name: '粉色小香风短外套', category: '服装', subcategory: '外套', colorName: '粉色', gradient: ['#FADFE9', '#EFA8C0'], price: 459, seasons: ['春', '秋'], status: '在家', tileHeight: 188 }),
+  demo({ id: 'demo-7', name: '白色短款羽绒外套', category: '服装', subcategory: '外套', colorName: '白色', gradient: ['#FDFBF9', '#E9E2DC'], price: 699, seasons: ['冬'], status: '送洗中', tileHeight: 164 }),
+  demo({ id: 'demo-8', name: '法式白色连衣裙', category: '服装', subcategory: '连衣裙', colorName: '白色', gradient: ['#FBF7F2', '#EFE6DA'], price: 329, seasons: ['春', '夏'], status: '在家', tileHeight: 220 }),
+  demo({ id: 'demo-9', name: '法式尖头白色高跟鞋', category: '鞋子', subcategory: '高跟鞋', colorName: '白色', gradient: ['#F7F1EA', '#E4D8CB'], price: 329, seasons: ['春', '夏', '秋'], status: '在家', tileHeight: 148 }),
+  demo({ id: 'demo-10', name: '米色乐福单鞋', category: '鞋子', subcategory: '单鞋', colorName: '米色', gradient: ['#EFDFC6', '#DCC39E'], price: 289, seasons: ['春', '秋'], status: '在家', tileHeight: 168 }),
+  demo({ id: 'demo-11', name: '米色手提包', category: '包包', subcategory: '手提包', colorName: '米色', gradient: ['#F0E2CC', '#D8BE96'], price: 899, seasons: ['春', '夏', '秋', '冬'], status: '在家', tileHeight: 182 }),
+  demo({ id: 'demo-12', name: '粉色斜挎小包', category: '包包', subcategory: '斜挎包', colorName: '粉色', gradient: ['#FBD9E4', '#F0A3BC'], price: 520, seasons: ['春', '夏'], status: '借出', tileHeight: 142 }),
+  demo({ id: 'demo-13', name: '经典珍珠项链', category: '首饰', subcategory: '项链', colorName: '白色', gradient: ['#FBF3EC', '#EAD9C8'], price: 288, seasons: ['春', '夏', '秋', '冬'], status: '在家', tileHeight: 156 }),
+  demo({ id: 'demo-14', name: '金色细手链', category: '首饰', subcategory: '手链', colorName: '金色', gradient: ['#F2E3AC', '#DDB84F'], price: 1280, seasons: ['春', '夏', '秋', '冬'], status: '在家', tileHeight: 136 }),
+];
+
+/** 首页「今日穿搭」轮换文案（演示） */
+export const DEMO_OUTFITS: { title: string; items: string }[] = [
+  { title: '今日穿搭', items: '驼色长款大衣 · 法式白色连衣裙 · 米色手提包' },
+  { title: '今日穿搭', items: '粉色小香风短外套 · 米色乐福单鞋 · 粉色斜挎小包' },
+  { title: '今日穿搭', items: '千鸟格大衣 · 经典珍珠项链 · 法式尖头白色高跟鞋' },
+];
