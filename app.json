@@ -35,6 +35,12 @@
       "expo-sqlite",
       "expo-sharing"
     ],
-    "scheme": "zhenyichu"
+    "scheme": "zhenyichu",
+    "owner": "yelvons-team",
+    "extra": {
+      "eas": {
+        "projectId": "e78d9ce0-0718-49db-9b68-82c6815c1225"
+      }
+    }
   }
 }
