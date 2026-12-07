@@ -21,13 +21,15 @@
 环境：Node.js 20+，手机装 Expo Go（或用 Android 模拟器 / iOS 模拟器）。
 
 ```bash
+node scripts/gen-placeholder-assets.mjs   # 首次克隆先跑：生成占位图标（仓库暂缺二进制图标）
 npm install
-npm start          # 扫码用 Expo Go 打开，或按 a / i 进模拟器
-npm run android    # 直接以 Android 方式启动
-npm run ios        # 直接以 iOS 方式启动
+npm start          # 终端出二维码，手机和电脑连同一 Wi-Fi，用 Expo Go 扫码打开
 npm run typecheck  # TypeScript 类型检查（tsc --noEmit）
 ```
 
-当前进度（M1 第一版）：首页 / 衣橱 / 添加单品三页已按小红书风效果图实现，
-穿搭、我的为占位页；数据为内存状态 + 演示数据（在 `src/data/demoItems.ts`，
-可在「我的」页一键清空），SQLite 持久化在下一步接入。
+真机注意：开发服务器跑在自己电脑上、走局域网时不需要 Expo 账号；
+只有走云端隧道（--tunnel）或 EAS 云打包时才需要登录 Expo 账号。
+
+当前进度（M2）：首页 / 衣橱 / 添加 / 详情编辑 / 穿搭组合 / 我的（统计 + 本地
+备份导出导入）均已实现；数据为本地 SQLite + 本机照片目录，纯本地不联网，
+演示数据在 `src/data/demoItems.ts`（首次启动种入，「我的」页可一键清空）。
