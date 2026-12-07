@@ -21,7 +21,9 @@
 环境：Node.js 20+，手机装 Expo Go（或用 Android 模拟器 / iOS 模拟器）。
 
 ```bash
-node scripts/gen-placeholder-assets.mjs   # 首次克隆先跑：生成占位图标（仓库暂缺二进制图标）
+# 注：app.json 暂未引用图标文件（用 Expo 默认图标），正式图标确定后再由
+# Steven 在自己电脑上用 git 推送 assets/ 的 PNG 并恢复 app.json 引用。
+# scripts/gen-placeholder-assets.mjs 可在本地生成占位图标备用。
 npm install
 npm start          # 终端出二维码，手机和电脑连同一 Wi-Fi，用 Expo Go 扫码打开
 npm run typecheck  # TypeScript 类型检查（tsc --noEmit）
