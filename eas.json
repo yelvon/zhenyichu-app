@@ -1,1 +1,26 @@
-{"build":{"preview":{"android":{"buildType":"apk"},"channel":"preview","distribution":"internal"},"production":{"android":{"buildType":"app-bundle"},"channel":"production"}},"cli":{"appVersionSource":"remote","version":">= 13.0.0"},"submit":{"production":{}}}
+{
+  "build": {
+    "preview": {
+      "android": {
+        "buildType": "apk"
+      },
+      "channel": "preview",
+      "distribution": "internal",
+      "prebuildCommand": "node scripts/gen-placeholder-assets.mjs"
+    },
+    "production": {
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "channel": "production",
+      "prebuildCommand": "node scripts/gen-placeholder-assets.mjs"
+    }
+  },
+  "cli": {
+    "appVersionSource": "remote",
+    "version": ">= 13.0.0"
+  },
+  "submit": {
+    "production": {}
+  }
+}
