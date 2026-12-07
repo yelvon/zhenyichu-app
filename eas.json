@@ -5,15 +5,13 @@
         "buildType": "apk"
       },
       "channel": "preview",
-      "distribution": "internal",
-      "prebuildCommand": "node scripts/gen-placeholder-assets.mjs"
+      "distribution": "internal"
     },
     "production": {
       "android": {
         "buildType": "app-bundle"
       },
-      "channel": "production",
-      "prebuildCommand": "node scripts/gen-placeholder-assets.mjs"
+      "channel": "production"
     }
   },
   "cli": {

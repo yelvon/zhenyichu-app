@@ -4,7 +4,6 @@
     "slug": "zhenyichu-app",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
@@ -13,15 +12,9 @@
     "android": {
       "package": "com.yelvon.zhenyichu",
       "adaptiveIcon": {
-        "backgroundColor": "#FFE4EC",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#FFE4EC"
       },
       "predictiveBackGestureEnabled": false
-    },
-    "web": {
-      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-router",
@@ -33,7 +26,8 @@
         }
       ],
       "expo-sqlite",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-font"
     ],
     "scheme": "zhenyichu",
     "owner": "yelvons-team",
