@@ -1,0 +1,5 @@
+name: "expo_eas_app_delivery"
+title: "Expo / React Native app delivery with GitHub and EAS cloud builds"
+description: "Take a React Native + Expo app from local code to an installable APK: push through the GitHub snapshot channel, pass a strict preflight, run EAS cloud builds from the web dashboard, and deliver the artifact. Use whenever building, packaging or shipping an Expo app for the user."
+category: "Work and knowledge"
+include_in_prompt: false
