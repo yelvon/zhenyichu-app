@@ -39,7 +39,7 @@ import {
   materializeBackupItems,
   type BackupFile,
 } from '../lib/backup';
-import { todayLocalISO } from '../lib/dates';
+import { isValidISODate, todayLocalISO } from '../lib/dates';
 import {
   cancelReturnReminder,
   syncReturnReminder,
@@ -85,6 +85,8 @@ interface WardrobeContextValue {
   deleteOutfit: (id: string) => Promise<void>;
   /** 「今天穿了」开关：已记录则撤销（含经 Look 带上的那条） */
   toggleWearToday: (itemId: string) => Promise<void>;
+  /** 指定日期穿着开关（日历补记/撤销用） */
+  toggleWearOnDate: (itemId: string, wornDate: string) => Promise<void>;
   /** 整套 Look「今天穿了」开关：每件各写一条、共用 outfitId */
   toggleOutfitWearToday: (outfit: Outfit) => Promise<void>;
   /** 返回实际更新件数 */
@@ -366,13 +368,15 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
 
   const wearToggleInFlight = useRef<Set<string>>(new Set());
 
-  const toggleWearToday = useCallback(
-    async (itemId: string) => {
-      const lockKey = `item:${itemId}`;
+  const toggleWearOnDate = useCallback(
+    async (itemId: string, wornDate: string) => {
+      // 只许记今天和过去，格式不对或未来日期直接忽略
+      if (!isValidISODate(wornDate) || wornDate > todayLocalISO()) return;
+      const lockKey = `item:${itemId}:${wornDate}`;
       if (wearToggleInFlight.current.has(lockKey)) return;
       wearToggleInFlight.current.add(lockKey);
       try {
-      const today = todayLocalISO();
+      const today = wornDate;
       const recorded = wearLog.some(
         (entry) => entry.itemId === itemId && entry.wornDate === today,
       );
@@ -407,6 +411,13 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       }
     },
     [wearLog],
+  );
+
+  const toggleWearToday = useCallback(
+    async (itemId: string) => {
+      await toggleWearOnDate(itemId, todayLocalISO());
+    },
+    [toggleWearOnDate],
   );
 
   const toggleOutfitWearToday = useCallback(
@@ -558,6 +569,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       addOutfit,
       deleteOutfit,
       toggleWearToday,
+      toggleWearOnDate,
       toggleOutfitWearToday,
       batchUpdateItems,
       importBackup,
@@ -576,6 +588,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       addOutfit,
       deleteOutfit,
       toggleWearToday,
+      toggleWearOnDate,
       toggleOutfitWearToday,
       batchUpdateItems,
       importBackup,

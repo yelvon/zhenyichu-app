@@ -176,6 +176,34 @@ export default function ProfileScreen() {
           ))}
         </View>
 
+        <Text style={styles.sectionTitle}>衣橱回顾</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/cold-palace')}
+          style={({ pressed }) => [styles.actionRow, pressed ? styles.pressed : null]}
+        >
+          <Ionicons name="snow-outline" size={22} color={colors.primary} />
+          <View style={styles.actionTextWrap}>
+            <Text style={styles.actionText}>冷宫清单</Text>
+            <Text style={styles.actionHint}>
+              90 / 180 天没穿的单品，救出来穿一次或断舍离
+            </Text>
+          </View>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/calendar')}
+          style={({ pressed }) => [styles.actionRow, pressed ? styles.pressed : null]}
+        >
+          <Ionicons name="calendar-outline" size={22} color={colors.primary} />
+          <View style={styles.actionTextWrap}>
+            <Text style={styles.actionText}>穿搭日历</Text>
+            <Text style={styles.actionHint}>
+              按月回看每天穿了什么，忘了记的可以补记
+            </Text>
+          </View>
+        </Pressable>
+
         <Text style={styles.sectionTitle}>收纳</Text>
         <Pressable
           accessibilityRole="button"

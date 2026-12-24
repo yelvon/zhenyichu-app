@@ -11,6 +11,7 @@ import { FlashList } from '@shopify/flash-list';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useWardrobe } from '../../src/context/WardrobeContext';
@@ -23,6 +24,7 @@ import { colors, radius, softShadow, spacing } from '../../src/theme';
  * 数据存本机 SQLite，不联网。
  */
 export default function OutfitsScreen() {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { items, outfits, wearLog, addOutfit, deleteOutfit, toggleOutfitWearToday } =
     useWardrobe();
@@ -152,8 +154,20 @@ export default function OutfitsScreen() {
 
   const header = (
     <View>
-      <Text style={styles.title}>穿搭</Text>
-      <Text style={styles.subtitle}>把喜欢的单品组一套，早上不用再纠结</Text>
+      <View style={styles.titleRow}>
+        <View style={styles.titleTextWrap}>
+          <Text style={styles.title}>穿搭</Text>
+          <Text style={styles.subtitle}>把喜欢的单品组一套，早上不用再纠结</Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="穿搭日历"
+          onPress={() => router.push('/calendar')}
+          style={styles.calendarBadge}
+        >
+          <Ionicons name="calendar-outline" size={20} color={colors.primary} />
+        </Pressable>
+      </View>
 
       {creating ? (
         <View style={styles.createCard}>
@@ -263,6 +277,21 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: spacing.screenHorizontal,
     paddingBottom: 32,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+  },
+  titleTextWrap: { flex: 1 },
+  calendarBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
   },
   title: { fontSize: 26, fontWeight: '700', color: colors.text, marginTop: 12 },
   subtitle: { fontSize: 14, color: colors.textSecondary, marginTop: 6 },
