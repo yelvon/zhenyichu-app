@@ -4,6 +4,7 @@
     "slug": "zhenyichu-app",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
@@ -12,7 +13,10 @@
     "android": {
       "package": "com.yelvon.zhenyichu",
       "adaptiveIcon": {
-        "backgroundColor": "#FFE4EC"
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png",
+        "backgroundColor": "#441134"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -43,6 +47,9 @@
       "eas": {
         "projectId": "e78d9ce0-0718-49db-9b68-82c6815c1225"
       }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
     }
   }
 }
