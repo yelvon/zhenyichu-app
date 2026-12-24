@@ -4,37 +4,67 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 
-import type { Outfit, WardrobeItem } from '../data/demoItems';
+import {
+  RETURN_STATUSES,
+  type ItemStatus,
+  type Outfit,
+  type Season,
+  type WardrobeItem,
+  type WearLogEntry,
+} from '../data/demoItems';
 import {
   deleteDemoItems as dbDeleteDemoItems,
   deleteItemRow,
   deleteOutfitRow,
+  deleteWearLogForItemDate,
+  deleteWearLogForOutfitDate,
   insertItem,
   insertOutfit,
+  insertWearLogEntries,
   loadItems,
   loadOutfits,
+  loadWearLog,
   mergeData,
   replaceAllData,
   updateItemRow,
+  updateItemRowsBatch,
 } from '../db/database';
 import {
   deleteAllItemPhotos,
   materializeBackupItems,
   type BackupFile,
 } from '../lib/backup';
+import { todayLocalISO } from '../lib/dates';
+import {
+  cancelReturnReminder,
+  syncReturnReminder,
+} from '../lib/notifications';
 import { copyPhotoIntoSandbox, deletePhotoFile, photoUri } from '../lib/photos';
+import { isOutfitWornToday } from '../lib/wear';
 
 /**
  * 衣橱状态：SQLite 本地持久化（重启不丢），全部数据只存本机。
  * 照片复制进 App 沙盒，库里只存相对路径。
+ * 穿着记录、状态日期、取回提醒都在这里统一收口，页面只管调用。
  */
+
+/** 批量操作可改的字段（换季时一整柜一起动） */
+export interface BatchItemPatch {
+  status?: ItemStatus;
+  seasons?: Season[];
+  /** 填箱号即视为换季收纳（状态自动切到换季收纳） */
+  storageBox?: string;
+}
+
 interface WardrobeContextValue {
   items: WardrobeItem[];
   outfits: Outfit[];
+  wearLog: WearLogEntry[];
   loading: boolean;
   addItem: (item: WardrobeItem, pickedImageUri?: string) => Promise<void>;
   updateItem: (
@@ -46,10 +76,20 @@ interface WardrobeContextValue {
   hasDemoItems: boolean;
   addOutfit: (name: string, itemIds: string[]) => Promise<void>;
   deleteOutfit: (id: string) => Promise<void>;
+  /** 「今天穿了」开关：已记录则撤销（含经 Look 带上的那条） */
+  toggleWearToday: (itemId: string) => Promise<void>;
+  /** 整套 Look「今天穿了」开关：每件各写一条、共用 outfitId */
+  toggleOutfitWearToday: (outfit: Outfit) => Promise<void>;
+  /** 返回实际更新件数 */
+  batchUpdateItems: (ids: string[], patch: BatchItemPatch) => Promise<number>;
   importBackup: (
     backup: BackupFile,
     mode: 'replace' | 'merge',
-  ) => Promise<{ addedItems: number; addedOutfits: number }>;
+  ) => Promise<{
+    addedItems: number;
+    addedOutfits: number;
+    addedWearLogs: number;
+  }>;
 }
 
 const WardrobeContext = createContext<WardrobeContextValue | null>(null);
@@ -61,25 +101,57 @@ function withDisplayUri(item: WardrobeItem): WardrobeItem {
   };
 }
 
+/**
+ * 状态相关字段归一化：
+ * - 状态变了，statusSince 记今天；没变保留原起始日；
+ * - 箱号只在换季收纳时保留，借给谁只在借出时保留，
+ *   预计取回日只在送洗中/维修中/借出时保留。
+ */
+function normalizeStatusFields(
+  item: WardrobeItem,
+  previous?: WardrobeItem,
+): WardrobeItem {
+  const statusChanged = previous ? previous.status !== item.status : true;
+  return {
+    ...item,
+    statusSince: statusChanged
+      ? todayLocalISO()
+      : (item.statusSince ?? previous?.statusSince),
+    storageBox: item.status === '换季收纳' ? item.storageBox : undefined,
+    lentTo: item.status === '借出' ? item.lentTo : undefined,
+    expectedReturn: RETURN_STATUSES.includes(item.status)
+      ? item.expectedReturn
+      : undefined,
+  };
+}
+
 export function WardrobeProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<WardrobeItem[]>([]);
   const [outfits, setOutfits] = useState<Outfit[]>([]);
+  const [wearLog, setWearLog] = useState<WearLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
   const reload = useCallback(async () => {
-    const [loadedItems, loadedOutfits] = await Promise.all([
+    const [loadedItems, loadedOutfits, loadedWearLog] = await Promise.all([
       loadItems(),
       loadOutfits(),
+      loadWearLog(),
     ]);
     setItems(loadedItems);
     setOutfits(loadedOutfits);
+    setWearLog(loadedWearLog);
+    return loadedItems;
   }, []);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        await reload();
+        const loaded = await reload();
+        // 启动时补排取回提醒（不请求权限；权限后开的也能补上）
+        for (const item of loaded) {
+          await syncReturnReminder(item);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -95,14 +167,20 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         ? await copyPhotoIntoSandbox(pickedImageUri)
         : item.photoPath;
       const now = Date.now();
-      const toSave = withDisplayUri({
-        ...item,
-        photoPath,
-        createdAt: item.createdAt ?? now,
-        updatedAt: now,
-      });
+      const toSave = withDisplayUri(
+        normalizeStatusFields({
+          ...item,
+          photoPath,
+          createdAt: item.createdAt ?? now,
+          updatedAt: now,
+        }),
+      );
       await insertItem(toSave);
       setItems((prev) => [toSave, ...prev]);
+      // 新单品就填了预计取回日：这时才请求通知权限
+      await syncReturnReminder(toSave, {
+        requestPermission: Boolean(toSave.expectedReturn),
+      });
     },
     [],
   );
@@ -112,6 +190,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       item: WardrobeItem,
       options?: { pickedImageUri?: string; photoRemoved?: boolean },
     ) => {
+      const previous = items.find((entry) => entry.id === item.id);
       let photoPath = item.photoPath;
       if (options?.pickedImageUri) {
         const newPath = await copyPhotoIntoSandbox(options.pickedImageUri);
@@ -121,17 +200,24 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         await deletePhotoFile(item.photoPath);
         photoPath = undefined;
       }
-      const toSave = withDisplayUri({
-        ...item,
-        photoPath,
-        updatedAt: Date.now(),
-      });
+      const toSave = withDisplayUri(
+        normalizeStatusFields(
+          { ...item, photoPath, updatedAt: Date.now() },
+          previous,
+        ),
+      );
       await updateItemRow(toSave);
       setItems((prev) =>
         prev.map((existing) => (existing.id === toSave.id ? toSave : existing)),
       );
+      // 预计取回日新填/改了才请求权限；状态改回在家等情况在 sync 里取消旧提醒
+      await syncReturnReminder(toSave, {
+        requestPermission:
+          Boolean(toSave.expectedReturn) &&
+          toSave.expectedReturn !== previous?.expectedReturn,
+      });
     },
-    [],
+    [items],
   );
 
   const deleteItem = useCallback(
@@ -139,7 +225,9 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       const target = items.find((item) => item.id === id);
       await deleteItemRow(id);
       await deletePhotoFile(target?.photoPath);
+      await cancelReturnReminder(id);
       setItems((prev) => prev.filter((item) => item.id !== id));
+      setWearLog((prev) => prev.filter((entry) => entry.itemId !== id));
       setOutfits((prev) =>
         prev.map((outfit) => ({
           ...outfit,
@@ -155,7 +243,11 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       items.filter((item) => item.isDemo).map((item) => item.id),
     );
     await dbDeleteDemoItems();
+    for (const id of demoIds) {
+      await cancelReturnReminder(id);
+    }
     setItems((prev) => prev.filter((item) => !item.isDemo));
+    setWearLog((prev) => prev.filter((entry) => !demoIds.has(entry.itemId)));
     setOutfits((prev) =>
       prev.map((outfit) => ({
         ...outfit,
@@ -180,24 +272,187 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   const deleteOutfit = useCallback(async (id: string) => {
     await deleteOutfitRow(id);
     setOutfits((prev) => prev.filter((outfit) => outfit.id !== id));
+    // 穿着记录保留（衣服确实穿过），只解除与已删组合的关联
+    setWearLog((prev) =>
+      prev.map((entry) =>
+        entry.outfitId === id ? { ...entry, outfitId: undefined } : entry,
+      ),
+    );
   }, []);
+
+  const wearToggleInFlight = useRef<Set<string>>(new Set());
+
+  const toggleWearToday = useCallback(
+    async (itemId: string) => {
+      const lockKey = `item:${itemId}`;
+      if (wearToggleInFlight.current.has(lockKey)) return;
+      wearToggleInFlight.current.add(lockKey);
+      try {
+      const today = todayLocalISO();
+      const recorded = wearLog.some(
+        (entry) => entry.itemId === itemId && entry.wornDate === today,
+      );
+      if (recorded) {
+        await deleteWearLogForItemDate(itemId, today);
+        setWearLog((prev) =>
+          prev.filter(
+            (entry) => !(entry.itemId === itemId && entry.wornDate === today),
+          ),
+        );
+        return;
+      }
+      const entry: WearLogEntry = {
+        id: `wear-${Date.now()}-${itemId}`,
+        itemId,
+        wornDate: today,
+        createdAt: Date.now(),
+      };
+      await insertWearLogEntries([entry]);
+      setWearLog((prev) =>
+        prev.some(
+          (existing) =>
+            existing.itemId === entry.itemId &&
+            existing.wornDate === entry.wornDate &&
+            !existing.outfitId,
+        )
+          ? prev
+          : [entry, ...prev],
+      );
+      } finally {
+        wearToggleInFlight.current.delete(lockKey);
+      }
+    },
+    [wearLog],
+  );
+
+  const toggleOutfitWearToday = useCallback(
+    async (outfit: Outfit) => {
+      const lockKey = `outfit:${outfit.id}`;
+      if (wearToggleInFlight.current.has(lockKey)) return;
+      wearToggleInFlight.current.add(lockKey);
+      try {
+      const today = todayLocalISO();
+      if (isOutfitWornToday(wearLog, outfit.id, today)) {
+        await deleteWearLogForOutfitDate(outfit.id, today);
+        setWearLog((prev) =>
+          prev.filter(
+            (entry) =>
+              !(entry.outfitId === outfit.id && entry.wornDate === today),
+          ),
+        );
+        return;
+      }
+      const now = Date.now();
+      const existingItemIds = new Set(items.map((item) => item.id));
+      const entries: WearLogEntry[] = outfit.itemIds
+        .filter((itemId) => existingItemIds.has(itemId))
+        .map((itemId, index) => ({
+          id: `wear-${now}-${index}-${itemId}`,
+          itemId,
+          outfitId: outfit.id,
+          wornDate: today,
+          createdAt: now,
+        }));
+      await insertWearLogEntries(entries);
+      setWearLog((prev) => {
+        const existingKeys = new Set(
+          prev.map(
+            (entry) =>
+              `${entry.itemId}|${entry.wornDate}|${entry.outfitId ?? ''}`,
+          ),
+        );
+        const fresh = entries.filter(
+          (entry) =>
+            !existingKeys.has(
+              `${entry.itemId}|${entry.wornDate}|${entry.outfitId ?? ''}`,
+            ),
+        );
+        return [...fresh, ...prev];
+      });
+      } finally {
+        wearToggleInFlight.current.delete(lockKey);
+      }
+    },
+    [wearLog, items],
+  );
+
+  const batchUpdateItems = useCallback(
+    async (ids: string[], patch: BatchItemPatch) => {
+      if (ids.length === 0) return 0;
+      const idSet = new Set(ids);
+      const updated: WardrobeItem[] = [];
+      for (const item of items) {
+        if (!idSet.has(item.id)) continue;
+        const nextStatus: ItemStatus =
+          patch.storageBox !== undefined
+            ? '换季收纳'
+            : (patch.status ?? item.status);
+        const next = withDisplayUri(
+          normalizeStatusFields(
+            {
+              ...item,
+              status: nextStatus,
+              seasons: patch.seasons ?? item.seasons,
+              storageBox:
+                patch.storageBox !== undefined
+                  ? patch.storageBox.trim() || undefined
+                  : item.storageBox,
+              // 批量改状态不沿用旧的借给谁/预计取回日，避免张冠李戴；
+              // 需要填的在单品详情里补
+              lentTo: nextStatus === item.status ? item.lentTo : undefined,
+              expectedReturn:
+                nextStatus === item.status ? item.expectedReturn : undefined,
+              updatedAt: Date.now(),
+            },
+            item,
+          ),
+        );
+        updated.push(next);
+      }
+      await updateItemRowsBatch(updated);
+      const updatedById = new Map(updated.map((item) => [item.id, item]));
+      setItems((prev) =>
+        prev.map((item) => updatedById.get(item.id) ?? item),
+      );
+      for (const item of updated) {
+        await syncReturnReminder(item);
+      }
+      return updated.length;
+    },
+    [items],
+  );
 
   const importBackup = useCallback(
     async (backup: BackupFile, mode: 'replace' | 'merge') => {
+      const backupWearLog = backup.wearLog ?? [];
       if (mode === 'replace') {
+        for (const item of items) {
+          await cancelReturnReminder(item.id);
+        }
         await deleteAllItemPhotos(items);
         const restored = await materializeBackupItems(backup, new Set());
-        await replaceAllData(restored, backup.outfits);
-        await reload();
+        const { addedWearLogs } = await replaceAllData(
+          restored,
+          backup.outfits,
+          backupWearLog,
+        );
+        const loaded = await reload();
+        for (const item of loaded) {
+          await syncReturnReminder(item);
+        }
         return {
           addedItems: restored.length,
           addedOutfits: backup.outfits.length,
+          addedWearLogs,
         };
       }
       const existingIds = new Set(items.map((item) => item.id));
       const restored = await materializeBackupItems(backup, existingIds);
-      const result = await mergeData(restored, backup.outfits);
-      await reload();
+      const result = await mergeData(restored, backup.outfits, backupWearLog);
+      const loaded = await reload();
+      for (const item of loaded) {
+        await syncReturnReminder(item);
+      }
       return result;
     },
     [items, reload],
@@ -207,6 +462,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     () => ({
       items,
       outfits,
+      wearLog,
       loading,
       addItem,
       updateItem,
@@ -215,11 +471,15 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       hasDemoItems: items.some((item) => item.isDemo),
       addOutfit,
       deleteOutfit,
+      toggleWearToday,
+      toggleOutfitWearToday,
+      batchUpdateItems,
       importBackup,
     }),
     [
       items,
       outfits,
+      wearLog,
       loading,
       addItem,
       updateItem,
@@ -227,6 +487,9 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       clearDemoItems,
       addOutfit,
       deleteOutfit,
+      toggleWearToday,
+      toggleOutfitWearToday,
+      batchUpdateItems,
       importBackup,
     ],
   );

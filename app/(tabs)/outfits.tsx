@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useWardrobe } from '../../src/context/WardrobeContext';
 import type { Outfit, WardrobeItem } from '../../src/data/demoItems';
+import { isOutfitWornToday } from '../../src/lib/wear';
 import { colors, radius, softShadow, spacing } from '../../src/theme';
 
 /**
@@ -23,7 +24,8 @@ import { colors, radius, softShadow, spacing } from '../../src/theme';
  */
 export default function OutfitsScreen() {
   const insets = useSafeAreaInsets();
-  const { items, outfits, addOutfit, deleteOutfit } = useWardrobe();
+  const { items, outfits, wearLog, addOutfit, deleteOutfit, toggleOutfitWearToday } =
+    useWardrobe();
 
   const [name, setName] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -76,6 +78,7 @@ export default function OutfitsScreen() {
       const members = outfit.itemIds
         .map((itemId) => itemById.get(itemId))
         .filter((entry): entry is WardrobeItem => Boolean(entry));
+      const wornToday = isOutfitWornToday(wearLog, outfit.id);
       return (
         <View style={styles.outfitCard}>
           <View style={styles.outfitHeader}>
@@ -113,10 +116,36 @@ export default function OutfitsScreen() {
             {members.map((member) => member.name).join(' · ') ||
               '这套组合里的单品已不在衣橱里啦'}
           </Text>
+          {members.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: wornToday }}
+              onPress={() => toggleOutfitWearToday(outfit)}
+              style={({ pressed }) => [
+                styles.wearButton,
+                wornToday ? styles.wearButtonDone : null,
+                pressed ? styles.pressed : null,
+              ]}
+            >
+              <Ionicons
+                name={wornToday ? 'checkmark-circle' : 'shirt-outline'}
+                size={18}
+                color={wornToday ? '#FFFFFF' : colors.primary}
+              />
+              <Text
+                style={[
+                  styles.wearButtonText,
+                  wornToday ? styles.wearButtonTextDone : null,
+                ]}
+              >
+                {wornToday ? '今天已穿 ✓ 点一下撤销' : '今天穿了这套'}
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       );
     },
-    [itemById, confirmDelete],
+    [itemById, confirmDelete, wearLog, toggleOutfitWearToday],
   );
 
   const keyExtractor = useCallback((outfit: Outfit) => outfit.id, []);
@@ -336,6 +365,21 @@ const styles = StyleSheet.create({
   thumb: { width: 56, height: 68, borderRadius: 12 },
   thumbPlaceholder: { alignItems: 'center', justifyContent: 'center' },
   thumbText: { fontSize: 11, fontWeight: '600', color: 'rgba(255,255,255,0.92)' },
+  wearButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: radius.input,
+    minHeight: 44,
+    marginTop: 14,
+  },
+  wearButtonDone: { backgroundColor: colors.primary },
+  wearButtonText: { fontSize: 15, fontWeight: '700', color: colors.primaryDeep },
+  wearButtonTextDone: { color: '#FFFFFF' },
   outfitItems: {
     fontSize: 13,
     color: colors.textSecondary,

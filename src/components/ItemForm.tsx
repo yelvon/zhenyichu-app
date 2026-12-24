@@ -15,17 +15,20 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip } from './Chip';
+import { ExpectedReturnField } from './ExpectedReturnField';
 import {
   ALL_SEASONS,
   ALL_STATUSES,
   CATEGORIES,
   COLOR_OPTIONS,
+  RETURN_STATUSES,
   SUBCATEGORIES,
   type Category,
   type ItemStatus,
   type Season,
   type WardrobeItem,
 } from '../data/demoItems';
+import { isValidISODate } from '../lib/dates';
 import { colors, radius } from '../theme';
 
 export interface ItemFormSubmit {
@@ -71,6 +74,7 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
   const [note, setNote] = useState(initial?.note ?? '');
   const [storageBox, setStorageBox] = useState(initial?.storageBox ?? '');
   const [lentTo, setLentTo] = useState(initial?.lentTo ?? '');
+  const [expectedReturn, setExpectedReturn] = useState(initial?.expectedReturn ?? '');
   const [saving, setSaving] = useState(false);
 
   const subcategories = useMemo(() => SUBCATEGORIES[category], [category]);
@@ -137,6 +141,15 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
       Alert.alert('还差一个名字', '给这件单品起个名字吧，比如「驼色长款大衣」。');
       return;
     }
+    const trimmedReturn = expectedReturn.trim();
+    if (
+      RETURN_STATUSES.includes(status) &&
+      trimmedReturn &&
+      !isValidISODate(trimmedReturn)
+    ) {
+      Alert.alert('日期格式不对', '预计取回日请填成 2026-12-31 这样的格式，或者点上面的快捷选项。');
+      return;
+    }
     if (saving) return;
     setSaving(true);
     try {
@@ -157,6 +170,10 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
         note: note.trim() || undefined,
         storageBox: status === '换季收纳' ? storageBox.trim() || undefined : undefined,
         lentTo: status === '借出' ? lentTo.trim() || undefined : undefined,
+        statusSince: initial?.statusSince,
+        expectedReturn: RETURN_STATUSES.includes(status)
+          ? trimmedReturn || undefined
+          : undefined,
         photoPath: initial?.photoPath,
         tileHeight:
           initial?.tileHeight ?? 150 + (trimmed.length % 4) * 18,
@@ -172,6 +189,7 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
   }, [
     name, saving, colorIndex, initial, category, subcategory, priceText,
     seasons, status, brand, purchaseDate, material, note, storageBox, lentTo,
+    expectedReturn,
     onSubmit, pickedUri, photoRemoved,
   ]);
 
@@ -338,6 +356,10 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
             style={styles.textField}
           />
         </>
+      ) : null}
+
+      {RETURN_STATUSES.includes(status) ? (
+        <ExpectedReturnField value={expectedReturn} onChange={setExpectedReturn} />
       ) : null}
 
       <Text style={styles.label}>备注（可选）</Text>

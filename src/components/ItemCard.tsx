@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -13,6 +14,9 @@ import { colors, radius, softShadow } from '../theme';
 interface ItemCardProps {
   id: string;
   onPressItem?: (id: string) => void;
+  onLongPressItem?: (id: string) => void;
+  /** 多选模式中是否被选中（undefined = 非多选模式） */
+  selected?: boolean;
   name: string;
   subcategory: string;
   price: number;
@@ -27,6 +31,8 @@ interface ItemCardProps {
 export const ItemCard = memo(function ItemCard({
   id,
   onPressItem,
+  onLongPressItem,
+  selected,
   name,
   subcategory,
   price,
@@ -41,8 +47,18 @@ export const ItemCard = memo(function ItemCard({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={name}
+      accessibilityState={
+        selected === undefined ? undefined : { selected }
+      }
       onPress={onPressItem ? () => onPressItem(id) : undefined}
-      style={({ pressed }) => [styles.card, pressed ? styles.pressed : null]}
+      onLongPress={
+        onLongPressItem ? () => onLongPressItem(id) : undefined
+      }
+      style={({ pressed }) => [
+        styles.card,
+        selected ? styles.cardSelected : null,
+        pressed ? styles.pressed : null,
+      ]}
     >
       {imageUri ? (
         <Image
@@ -59,6 +75,18 @@ export const ItemCard = memo(function ItemCard({
           <Text style={styles.placeholderText}>{subcategory}</Text>
         </LinearGradient>
       )}
+      {selected !== undefined ? (
+        <View
+          style={[
+            styles.selectBadge,
+            selected ? styles.selectBadgeOn : styles.selectBadgeOff,
+          ]}
+        >
+          {selected ? (
+            <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+          ) : null}
+        </View>
+      ) : null}
       <View style={styles.body}>
         <Text style={styles.name} numberOfLines={2}>
           {name}
@@ -79,6 +107,24 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginBottom: 12,
     ...softShadow,
+  },
+  cardSelected: { borderWidth: 2, borderColor: colors.primary },
+  selectBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1,
+  },
+  selectBadgeOn: { backgroundColor: colors.primary },
+  selectBadgeOff: {
+    backgroundColor: 'rgba(255,255,255,0.85)',
+    borderWidth: 1.5,
+    borderColor: colors.textMuted,
   },
   media: {
     width: '100%',

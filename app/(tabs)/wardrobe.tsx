@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -9,25 +16,38 @@ import { Chip } from '../../src/components/Chip';
 import { ItemCard } from '../../src/components/ItemCard';
 import { useWardrobe } from '../../src/context/WardrobeContext';
 import {
+  ALL_SEASONS,
+  ALL_STATUSES,
   CATEGORIES,
   SUBCATEGORIES,
   type Category,
+  type ItemStatus,
+  type Season,
   type WardrobeItem,
 } from '../../src/data/demoItems';
-import { colors, radius, spacing } from '../../src/theme';
+import { colors, radius, softShadow, spacing } from '../../src/theme';
 
 const ALL = '全部';
 type CategoryFilter = typeof ALL | Category;
+type BatchPanel = 'status' | 'seasons' | 'box' | null;
 
 export default function WardrobeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { items } = useWardrobe();
+  const { items, batchUpdateItems } = useWardrobe();
   const params = useLocalSearchParams<{ category?: string }>();
 
   const [category, setCategory] = useState<CategoryFilter>(ALL);
   const [subcategory, setSubcategory] = useState<string>(ALL);
   const [query, setQuery] = useState('');
+
+  // 多选模式：长按卡片进入，换季时一整柜一起改状态/季节/箱号
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [batchPanel, setBatchPanel] = useState<BatchPanel>(null);
+  const [batchSeasons, setBatchSeasons] = useState<Season[]>([]);
+  const [batchBox, setBatchBox] = useState('');
+  const [batchBusy, setBatchBusy] = useState(false);
 
   // 从首页类目块跳进来时应用类目参数
   useEffect(() => {
@@ -65,12 +85,103 @@ export default function WardrobeScreen() {
     setSubcategory(label);
   }, []);
 
+  const exitSelectMode = useCallback(() => {
+    setSelectMode(false);
+    setSelectedIds([]);
+    setBatchPanel(null);
+    setBatchSeasons([]);
+    setBatchBox('');
+  }, []);
+
+  const toggleSelected = useCallback((id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((entry) => entry !== id) : [...prev, id],
+    );
+  }, []);
+
   const onPressItem = useCallback(
     (id: string) => {
+      if (selectMode) {
+        toggleSelected(id);
+        return;
+      }
       router.push({ pathname: '/item/[id]', params: { id } });
     },
-    [router],
+    [router, selectMode, toggleSelected],
   );
+
+  const onLongPressItem = useCallback((id: string) => {
+    setSelectMode(true);
+    setSelectedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  }, []);
+
+  const selectAllFiltered = useCallback(() => {
+    setSelectedIds(filtered.map((item) => item.id));
+  }, [filtered]);
+
+  const applyBatch = useCallback(
+    async (
+      patch: Parameters<typeof batchUpdateItems>[1],
+      successText: (updatedCount: number) => string,
+    ) => {
+      if (selectedIds.length === 0 || batchBusy) return;
+      setBatchBusy(true);
+      try {
+        const updatedCount = await batchUpdateItems(selectedIds, patch);
+        Alert.alert('批量修改完成', successText(updatedCount));
+        exitSelectMode();
+      } catch {
+        Alert.alert('没改成功', '这批单品没能更新，再试一次吧。');
+      } finally {
+        setBatchBusy(false);
+      }
+    },
+    [selectedIds, batchBusy, batchUpdateItems, exitSelectMode],
+  );
+
+  const onBatchStatus = useCallback(
+    (label: string) => {
+      const status = label as ItemStatus;
+      void applyBatch(
+        { status },
+        (count) => `已把 ${count} 件单品改为「${status}」。`,
+      );
+    },
+    [applyBatch],
+  );
+
+  const toggleBatchSeason = useCallback((label: string) => {
+    const season = label as Season;
+    setBatchSeasons((prev) =>
+      prev.includes(season)
+        ? prev.filter((entry) => entry !== season)
+        : [...prev, season],
+    );
+  }, []);
+
+  const onApplyBatchSeasons = useCallback(() => {
+    if (batchSeasons.length === 0) {
+      Alert.alert('还没选季节', '先点选要设置的季节，再点应用。');
+      return;
+    }
+    void applyBatch(
+      { seasons: batchSeasons },
+      (count) =>
+        `已把 ${count} 件单品的季节改为「${batchSeasons.join(' · ')}」。`,
+    );
+  }, [applyBatch, batchSeasons]);
+
+  const onApplyBatchBox = useCallback(() => {
+    const box = batchBox.trim();
+    if (!box) {
+      Alert.alert('还没填箱号', '填一个箱号，比如「衣柜顶层 2 号箱」，再点应用。');
+      return;
+    }
+    void applyBatch(
+      { storageBox: box },
+      (count) => `已把 ${count} 件单品收进「${box}」（状态改为换季收纳）。`,
+    );
+  }, [applyBatch, batchBox]);
 
   const renderItem = useCallback(
     ({ item }: { item: WardrobeItem }) => {
@@ -79,6 +190,8 @@ export default function WardrobeScreen() {
           <ItemCard
             id={item.id}
             onPressItem={onPressItem}
+            onLongPressItem={onLongPressItem}
+            selected={selectMode ? selectedIds.includes(item.id) : undefined}
             name={item.name}
             subcategory={item.subcategory}
             price={item.price}
@@ -92,7 +205,7 @@ export default function WardrobeScreen() {
         </View>
       );
     },
-    [onPressItem],
+    [onPressItem, onLongPressItem, selectMode, selectedIds],
   );
 
   const keyExtractor = useCallback((item: WardrobeItem) => item.id, []);
@@ -106,10 +219,44 @@ export default function WardrobeScreen() {
     <View>
       <View style={styles.titleRow}>
         <Text style={styles.title}>我的衣橱</Text>
-        <View style={styles.filterBadge}>
-          <Ionicons name="funnel-outline" size={20} color={colors.primary} />
+        <View style={styles.titleActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="收纳箱子"
+            onPress={() => router.push('/boxes')}
+            style={styles.filterBadge}
+          >
+            <Ionicons name="cube-outline" size={20} color={colors.primary} />
+          </Pressable>
+          <View style={styles.filterBadge}>
+            <Ionicons name="funnel-outline" size={20} color={colors.primary} />
+          </View>
         </View>
       </View>
+
+      {selectMode ? (
+        <View style={styles.selectBar}>
+          <Text style={styles.selectBarText}>
+            已选 {selectedIds.length} 件
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={selectAllFiltered}
+            style={styles.selectBarButton}
+          >
+            <Text style={styles.selectBarButtonText}>全选当前筛选</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={exitSelectMode}
+            style={styles.selectBarButton}
+          >
+            <Text style={styles.selectBarButtonText}>取消</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <Text style={styles.selectHint}>长按单品可以多选，批量改状态 / 季节 / 箱号</Text>
+      )}
 
       <View style={styles.searchBar}>
         <Ionicons name="search-outline" size={19} color={colors.textMuted} />
@@ -162,6 +309,7 @@ export default function WardrobeScreen() {
         data={filtered}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
+        extraData={`${selectMode}-${selectedIds.join(',')}`}
         numColumns={2}
         masonry
         ListHeaderComponent={header}
@@ -176,24 +324,187 @@ export default function WardrobeScreen() {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
       />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="添加单品"
-        onPress={() => router.push('/add')}
-        style={({ pressed }) => [styles.fab, pressed ? styles.fabPressed : null]}
-      >
-        <Ionicons name="add" size={30} color="#FFFFFF" />
-      </Pressable>
+
+      {selectMode ? (
+        <View
+          style={[
+            styles.batchBar,
+            { paddingBottom: Math.max(insets.bottom, 12) + 8 },
+          ]}
+        >
+          {batchPanel === 'status' ? (
+            <View style={styles.batchPanel}>
+              <Text style={styles.batchPanelTitle}>
+                把已选 {selectedIds.length} 件改为
+              </Text>
+              <View style={styles.chipRow}>
+                {ALL_STATUSES.map((label) => (
+                  <Chip
+                    key={label}
+                    label={label}
+                    selected={false}
+                    onPress={onBatchStatus}
+                    variant="soft"
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          {batchPanel === 'seasons' ? (
+            <View style={styles.batchPanel}>
+              <Text style={styles.batchPanelTitle}>
+                把已选 {selectedIds.length} 件的季节设为
+              </Text>
+              <View style={styles.chipRow}>
+                {ALL_SEASONS.map((label) => (
+                  <Chip
+                    key={label}
+                    label={label}
+                    selected={batchSeasons.includes(label)}
+                    onPress={toggleBatchSeason}
+                    variant="soft"
+                  />
+                ))}
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                onPress={onApplyBatchSeasons}
+                style={styles.batchApply}
+              >
+                <Text style={styles.batchApplyText}>
+                  {batchBusy ? '修改中…' : '应用季节'}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {batchPanel === 'box' ? (
+            <View style={styles.batchPanel}>
+              <Text style={styles.batchPanelTitle}>
+                把已选 {selectedIds.length} 件收进箱子
+              </Text>
+              <TextInput
+                value={batchBox}
+                onChangeText={setBatchBox}
+                placeholder="比如：衣柜顶层 2 号箱"
+                placeholderTextColor={colors.textMuted}
+                style={styles.batchBoxInput}
+              />
+              <Pressable
+                accessibilityRole="button"
+                onPress={onApplyBatchBox}
+                style={styles.batchApply}
+              >
+                <Text style={styles.batchApplyText}>
+                  {batchBusy ? '修改中…' : '收进这个箱子'}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          <View
+            style={[
+              styles.batchActions,
+              selectedIds.length === 0 ? styles.batchActionsDisabled : null,
+            ]}
+            pointerEvents={selectedIds.length === 0 ? 'none' : 'auto'}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: batchPanel === 'status' }}
+              onPress={() =>
+                setBatchPanel(batchPanel === 'status' ? null : 'status')
+              }
+              style={[
+                styles.batchAction,
+                batchPanel === 'status' ? styles.batchActionOn : null,
+              ]}
+            >
+              <Ionicons
+                name="swap-horizontal-outline"
+                size={19}
+                color={batchPanel === 'status' ? '#FFFFFF' : colors.primary}
+              />
+              <Text
+                style={[
+                  styles.batchActionText,
+                  batchPanel === 'status' ? styles.batchActionTextOn : null,
+                ]}
+              >
+                改状态
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: batchPanel === 'seasons' }}
+              onPress={() =>
+                setBatchPanel(batchPanel === 'seasons' ? null : 'seasons')
+              }
+              style={[
+                styles.batchAction,
+                batchPanel === 'seasons' ? styles.batchActionOn : null,
+              ]}
+            >
+              <Ionicons
+                name="leaf-outline"
+                size={19}
+                color={batchPanel === 'seasons' ? '#FFFFFF' : colors.primary}
+              />
+              <Text
+                style={[
+                  styles.batchActionText,
+                  batchPanel === 'seasons' ? styles.batchActionTextOn : null,
+                ]}
+              >
+                改季节
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: batchPanel === 'box' }}
+              onPress={() => setBatchPanel(batchPanel === 'box' ? null : 'box')}
+              style={[
+                styles.batchAction,
+                batchPanel === 'box' ? styles.batchActionOn : null,
+              ]}
+            >
+              <Ionicons
+                name="cube-outline"
+                size={19}
+                color={batchPanel === 'box' ? '#FFFFFF' : colors.primary}
+              />
+              <Text
+                style={[
+                  styles.batchActionText,
+                  batchPanel === 'box' ? styles.batchActionTextOn : null,
+                ]}
+              >
+                改箱号
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="添加单品"
+          onPress={() => router.push('/add')}
+          style={({ pressed }) => [styles.fab, pressed ? styles.fabPressed : null]}
+        >
+          <Ionicons name="add" size={30} color="#FFFFFF" />
+        </Pressable>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  // 底部留足 padding：FAB 悬浮在右下角，最后一行卡片文字不能被它遮挡
+  // 底部留足 padding：FAB/批量栏悬浮在底部，最后一行卡片文字不能被遮挡
   listContent: {
     paddingHorizontal: spacing.screenHorizontal,
-    paddingBottom: 140,
+    paddingBottom: 180,
   },
   titleRow: {
     flexDirection: 'row',
@@ -202,6 +513,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   title: { fontSize: 26, fontWeight: '700', color: colors.text },
+  titleActions: { flexDirection: 'row', gap: 10 },
   filterBadge: {
     width: 44,
     height: 44,
@@ -209,6 +521,34 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  selectHint: { fontSize: 12, color: colors.textMuted, marginTop: 8 },
+  selectBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.cardSmall,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    marginTop: 12,
+  },
+  selectBarText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.primaryDeep,
+  },
+  selectBarButton: {
+    minHeight: 40,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectBarButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.primaryDeep,
   },
   searchBar: {
     flexDirection: 'row',
@@ -250,4 +590,55 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   fabPressed: { opacity: 0.8 },
+  batchBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: colors.background,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
+    paddingHorizontal: spacing.screenHorizontal,
+    paddingTop: 12,
+    ...softShadow,
+  },
+  batchPanel: { marginBottom: 12 },
+  batchPanelTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
+  batchBoxInput: {
+    backgroundColor: colors.inputBackground,
+    borderRadius: radius.input,
+    minHeight: 48,
+    paddingHorizontal: 18,
+    fontSize: 15,
+    color: colors.text,
+    marginTop: 12,
+  },
+  batchApply: {
+    backgroundColor: colors.primary,
+    borderRadius: radius.input,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
+  },
+  batchApplyText: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
+  batchActions: { flexDirection: 'row', gap: 10 },
+  batchActionsDisabled: { opacity: 0.45 },
+  batchAction: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.input,
+    minHeight: 50,
+  },
+  batchActionOn: { backgroundColor: colors.primary },
+  batchActionText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.primaryDeep,
+  },
+  batchActionTextOn: { color: '#FFFFFF' },
 });

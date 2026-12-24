@@ -2,9 +2,13 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { WardrobeProvider } from '../src/context/WardrobeContext';
+import { configureNotifications } from '../src/lib/notifications';
 import { colors } from '../src/theme';
 
 /** 根布局：expo-router 默认使用 native-stack（导航原生化规则） */
+// 只配置本地通知的前台展示，不请求权限、不联网
+configureNotifications();
+
 export default function RootLayout() {
   return (
     <WardrobeProvider>
@@ -21,6 +25,7 @@ export default function RootLayout() {
           options={{ presentation: 'modal', headerShown: false }}
         />
         <Stack.Screen name="item/[id]" />
+        <Stack.Screen name="boxes" />
         <Stack.Screen
           name="item/edit/[id]"
           options={{ presentation: 'modal', headerShown: false }}

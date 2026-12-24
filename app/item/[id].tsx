@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -15,8 +15,15 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip } from '../../src/components/Chip';
+import { ExpectedReturnField } from '../../src/components/ExpectedReturnField';
 import { useWardrobe } from '../../src/context/WardrobeContext';
-import { ALL_STATUSES, type ItemStatus } from '../../src/data/demoItems';
+import {
+  ALL_STATUSES,
+  RETURN_STATUSES,
+  type ItemStatus,
+} from '../../src/data/demoItems';
+import { daysUntilISO, isValidISODate } from '../../src/lib/dates';
+import { getWearStats } from '../../src/lib/wear';
 import { colors, radius, softShadow, spacing } from '../../src/theme';
 
 /** 单品详情：大图、全部字段、状态切换、编辑入口、删除（二次确认） */
@@ -24,34 +31,55 @@ export default function ItemDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { items, updateItem, deleteItem, loading } = useWardrobe();
+  const { items, wearLog, updateItem, deleteItem, toggleWearToday, loading } =
+    useWardrobe();
 
   const item = items.find((entry) => entry.id === id);
 
   const [status, setStatus] = useState<ItemStatus>('在家');
   const [storageBox, setStorageBox] = useState('');
   const [lentTo, setLentTo] = useState('');
+  const [expectedReturn, setExpectedReturn] = useState('');
 
+  // 同步本地表单：切换单品、或从编辑页保存回来（updatedAt 变化）时刷新；
+  // 在本页点选状态 chip 不改 item，不会被覆盖
+  const lastSyncedRef = useRef<string>('');
   useEffect(() => {
-    if (item) {
-      setStatus(item.status);
-      setStorageBox(item.storageBox ?? '');
-      setLentTo(item.lentTo ?? '');
-    }
-    // 只在切换到另一件单品时同步，避免编辑中被覆盖
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item?.id]);
+    if (!item) return;
+    const syncKey = `${item.id}:${item.updatedAt ?? 0}`;
+    if (lastSyncedRef.current === syncKey) return;
+    lastSyncedRef.current = syncKey;
+    setStatus(item.status);
+    setStorageBox(item.storageBox ?? '');
+    setLentTo(item.lentTo ?? '');
+    setExpectedReturn(item.expectedReturn ?? '');
+  }, [item]);
 
   const saveStatus = useCallback(async () => {
     if (!item) return;
+    const trimmedReturn = expectedReturn.trim();
+    if (
+      RETURN_STATUSES.includes(status) &&
+      trimmedReturn &&
+      !isValidISODate(trimmedReturn)
+    ) {
+      Alert.alert(
+        '日期格式不对',
+        '预计取回日请填成 2026-12-31 这样的格式，或者点上面的快捷选项。',
+      );
+      return;
+    }
     await updateItem({
       ...item,
       status,
       storageBox: status === '换季收纳' ? storageBox.trim() || undefined : undefined,
       lentTo: status === '借出' ? lentTo.trim() || undefined : undefined,
+      expectedReturn: RETURN_STATUSES.includes(status)
+        ? trimmedReturn || undefined
+        : undefined,
     });
     Alert.alert('已保存', `状态已更新为「${status}」。`);
-  }, [item, status, storageBox, lentTo, updateItem]);
+  }, [item, status, storageBox, lentTo, expectedReturn, updateItem]);
 
   const confirmDelete = useCallback(() => {
     if (!item) return;
@@ -94,6 +122,17 @@ export default function ItemDetailScreen() {
     );
   }
 
+  const wearStats = getWearStats(wearLog, item.id);
+  const returnInDays = daysUntilISO(item.expectedReturn);
+  const returnLabel =
+    item.expectedReturn && returnInDays !== null
+      ? returnInDays < 0
+        ? `${item.expectedReturn}（已逾期 ${-returnInDays} 天）`
+        : returnInDays === 0
+          ? `${item.expectedReturn}（今天）`
+          : `${item.expectedReturn}（${returnInDays} 天后）`
+      : undefined;
+
   const fields: { label: string; value?: string }[] = [
     { label: '类目', value: `${item.category} · ${item.subcategory}` },
     { label: '颜色', value: item.colorName },
@@ -108,6 +147,18 @@ export default function ItemDetailScreen() {
       value: item.status === '换季收纳' ? item.storageBox : undefined,
     },
     { label: '借给谁', value: item.status === '借出' ? item.lentTo : undefined },
+    { label: '状态起始', value: item.statusSince },
+    {
+      label: '预计取回',
+      value: RETURN_STATUSES.includes(item.status) ? returnLabel : undefined,
+    },
+    {
+      label: '穿着记录',
+      value:
+        wearStats.wearDays > 0
+          ? `穿过 ${wearStats.wearDays} 天 · 上次 ${wearStats.lastWornDate}`
+          : '还没记录过',
+    },
     { label: '备注', value: item.note },
   ];
 
@@ -164,6 +215,31 @@ export default function ItemDetailScreen() {
           {item.price > 0 ? ` · ¥${item.price}` : ''}
         </Text>
 
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: wearStats.wornToday }}
+          onPress={() => toggleWearToday(item.id)}
+          style={({ pressed }) => [
+            styles.wearButton,
+            wearStats.wornToday ? styles.wearButtonDone : null,
+            pressed ? styles.pressed : null,
+          ]}
+        >
+          <Ionicons
+            name={wearStats.wornToday ? 'checkmark-circle' : 'shirt-outline'}
+            size={20}
+            color={wearStats.wornToday ? '#FFFFFF' : colors.primary}
+          />
+          <Text
+            style={[
+              styles.wearButtonText,
+              wearStats.wornToday ? styles.wearButtonTextDone : null,
+            ]}
+          >
+            {wearStats.wornToday ? '今天已穿 ✓ 点一下撤销' : '今天穿了'}
+          </Text>
+        </Pressable>
+
         <View style={styles.fieldCard}>
           {fields
             .filter((field) => field.value)
@@ -212,6 +288,13 @@ export default function ItemDetailScreen() {
               style={styles.textField}
             />
           </>
+        ) : null}
+
+        {RETURN_STATUSES.includes(status) ? (
+          <ExpectedReturnField
+            value={expectedReturn}
+            onChange={setExpectedReturn}
+          />
         ) : null}
 
         <Pressable accessibilityRole="button" onPress={saveStatus} style={styles.saveWrap}>
@@ -277,6 +360,21 @@ const styles = StyleSheet.create({
   },
   name: { fontSize: 24, fontWeight: '700', color: colors.text, marginTop: 18 },
   meta: { fontSize: 14, color: colors.textSecondary, marginTop: 6 },
+  wearButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: radius.input,
+    minHeight: 50,
+    marginTop: 16,
+  },
+  wearButtonDone: { backgroundColor: colors.primary },
+  wearButtonText: { fontSize: 16, fontWeight: '700', color: colors.primaryDeep },
+  wearButtonTextDone: { color: '#FFFFFF' },
   fieldCard: {
     backgroundColor: colors.primarySofter,
     borderRadius: radius.card,

@@ -7,8 +7,10 @@
  * {
  *   app: 'zhenyichu', version: 1, exportedAt: ISO 时间,
  *   items: [{ ...单品全部字段, photoBase64?: string, photoExt?: string }],
- *   outfits: [{ id, name, itemIds, createdAt, updatedAt }]
+ *   outfits: [{ id, name, itemIds, createdAt, updatedAt }],
+ *   wearLog?: [{ id, itemId, outfitId?, wornDate, createdAt }]
  * }
+ * wearLog 为后加的可选字段：旧备份没有它也能导入，版本号仍为 1。
  * 照片以 base64 内嵌在 JSON 里，导入时写回 App 沙盒 photos/ 并生成新相对路径。
  */
 import * as DocumentPicker from 'expo-document-picker';
@@ -19,7 +21,9 @@ import {
   CATEGORIES,
   type Outfit,
   type WardrobeItem,
+  type WearLogEntry,
 } from '../data/demoItems';
+import { isValidISODate } from './dates';
 import {
   deletePhotoFile,
   photoExtension,
@@ -38,12 +42,15 @@ export interface BackupFile {
   exportedAt: string;
   items: BackupItem[];
   outfits: Outfit[];
+  /** 穿着记录（旧备份可能没有，导入时按空处理；合并导入按 id 去重） */
+  wearLog?: WearLogEntry[];
 }
 
 /** 组装备份内容（照片读为 base64 内嵌） */
 export async function buildBackup(
   items: WardrobeItem[],
   outfits: Outfit[],
+  wearLog: WearLogEntry[] = [],
 ): Promise<BackupFile> {
   const backupItems: BackupItem[] = [];
   for (const item of items) {
@@ -61,6 +68,7 @@ export async function buildBackup(
     exportedAt: new Date().toISOString(),
     items: backupItems,
     outfits,
+    wearLog,
   };
 }
 
@@ -68,8 +76,9 @@ export async function buildBackup(
 export async function exportBackup(
   items: WardrobeItem[],
   outfits: Outfit[],
+  wearLog: WearLogEntry[] = [],
 ): Promise<void> {
-  const backup = await buildBackup(items, outfits);
+  const backup = await buildBackup(items, outfits, wearLog);
   const stamp = backup.exportedAt.slice(0, 10).replace(/-/g, '');
   const uri = `${FileSystem.cacheDirectory}zhenyichu-backup-${stamp}.json`;
   await FileSystem.writeAsStringAsync(uri, JSON.stringify(backup), {
@@ -111,7 +120,13 @@ export function parseBackup(text: string): BackupFile {
       typeof item.name !== 'string' ||
       typeof item.category !== 'string' ||
       !(CATEGORIES as string[]).includes(item.category) ||
-      typeof item.subcategory !== 'string'
+      typeof item.subcategory !== 'string' ||
+      (item.statusSince !== undefined &&
+        (typeof item.statusSince !== 'string' ||
+          !isValidISODate(item.statusSince))) ||
+      (item.expectedReturn !== undefined &&
+        (typeof item.expectedReturn !== 'string' ||
+          !isValidISODate(item.expectedReturn)))
     ) {
       throw new Error('备份里有单品数据不完整，已停止导入。');
     }
@@ -124,6 +139,25 @@ export function parseBackup(text: string): BackupFile {
       !Array.isArray(outfit.itemIds)
     ) {
       throw new Error('备份里有穿搭组合数据不完整，已停止导入。');
+    }
+  }
+  if (raw.wearLog !== undefined) {
+    if (!Array.isArray(raw.wearLog)) {
+      throw new Error('备份里有穿着记录数据不完整，已停止导入。');
+    }
+    for (const entry of raw.wearLog as unknown[]) {
+      if (
+        !isRecord(entry) ||
+        typeof entry.id !== 'string' ||
+        typeof entry.itemId !== 'string' ||
+        typeof entry.wornDate !== 'string' ||
+        !isValidISODate(entry.wornDate) ||
+        typeof entry.createdAt !== 'number' ||
+        !Number.isFinite(entry.createdAt) ||
+        (entry.outfitId !== undefined && typeof entry.outfitId !== 'string')
+      ) {
+        throw new Error('备份里有穿着记录数据不完整，已停止导入。');
+      }
     }
   }
   return raw as unknown as BackupFile;

@@ -37,6 +37,10 @@ export interface WardrobeItem {
   storageBox?: string;
   /** 借给谁（status=借出 时用） */
   lentTo?: string;
+  /** 当前状态起始日 YYYY-MM-DD（改状态时自动记当天） */
+  statusSince?: string;
+  /** 预计取回日 YYYY-MM-DD（status=送洗中/维修中/借出 时用） */
+  expectedReturn?: string;
   /**
    * 照片相对路径（相对 App documentDirectory，如 photos/xxx.jpg）。
    * 数据库只存这个相对路径；演示数据没有照片，走渐变占位。
@@ -73,6 +77,24 @@ export const SUBCATEGORIES: Record<Category, string[]> = {
 export const ALL_SEASONS: Season[] = ['春', '夏', '秋', '冬'];
 
 export const ALL_STATUSES: ItemStatus[] = ['在家', '换季收纳', '送洗中', '维修中', '借出'];
+
+/** 需要「取回」的状态：可填预计取回日并本地提醒 */
+export const RETURN_STATUSES: ItemStatus[] = ['送洗中', '维修中', '借出'];
+
+/**
+ * 穿着记录一条：某件单品在某天穿过。
+ * 整套 Look 记录时每件单品各一条、共用 outfitId。
+ * 穿着次数/上次穿着从这张表实时算（见 src/lib/wear.ts），不存冗余字段。
+ */
+export interface WearLogEntry {
+  id: string;
+  itemId: string;
+  /** 经整套 Look 记录时填组合 id；单品页单独记录时为空 */
+  outfitId?: string;
+  /** 穿着日期 YYYY-MM-DD（本地日期） */
+  wornDate: string;
+  createdAt: number;
+}
 
 export interface ColorOption {
   name: string;

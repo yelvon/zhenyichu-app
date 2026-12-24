@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useWardrobe } from '../../src/context/WardrobeContext';
@@ -21,8 +22,9 @@ import { colors, radius, softShadow, spacing } from '../../src/theme';
  * 无任何云端环节。
  */
 export default function ProfileScreen() {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { items, outfits, clearDemoItems, hasDemoItems, importBackup } =
+  const { items, outfits, wearLog, clearDemoItems, hasDemoItems, importBackup } =
     useWardrobe();
   const [busy, setBusy] = useState(false);
 
@@ -60,7 +62,7 @@ export default function ProfileScreen() {
     if (busy) return;
     setBusy(true);
     try {
-      await exportBackup(items, outfits);
+      await exportBackup(items, outfits, wearLog);
     } catch (error) {
       Alert.alert(
         '导出没成功',
@@ -69,50 +71,70 @@ export default function ProfileScreen() {
     } finally {
       setBusy(false);
     }
-  }, [busy, items, outfits]);
+  }, [busy, items, outfits, wearLog]);
 
   const onImport = useCallback(async () => {
     if (busy) return;
     setBusy(true);
+    let backup: Awaited<ReturnType<typeof pickBackupFile>>;
     try {
-      const backup = await pickBackupFile();
-      if (!backup) return;
-      Alert.alert(
-        '导入这份备份？',
-        `备份里有 ${backup.items.length} 件单品、${backup.outfits.length} 套穿搭。\n\n覆盖恢复：删掉本机现在的全部单品和组合，用备份替换。\n合并导入：保留现在的，只新增备份里没有的（同 id 跳过）。`,
-        [
-          { text: '取消', style: 'cancel' },
-          {
-            text: '合并导入',
-            onPress: async () => {
-              const result = await importBackup(backup, 'merge');
-              Alert.alert(
-                '合并完成',
-                `新增 ${result.addedItems} 件单品、${result.addedOutfits} 套穿搭。`,
-              );
-            },
-          },
-          {
-            text: '覆盖恢复',
-            style: 'destructive',
-            onPress: async () => {
-              const result = await importBackup(backup, 'replace');
-              Alert.alert(
-                '恢复完成',
-                `已恢复 ${result.addedItems} 件单品、${result.addedOutfits} 套穿搭。`,
-              );
-            },
-          },
-        ],
-      );
+      backup = await pickBackupFile();
     } catch (error) {
+      setBusy(false);
       Alert.alert(
         '导入没成功',
         error instanceof Error ? error.message : '这份备份读不出来，再试一次吧。',
       );
-    } finally {
-      setBusy(false);
+      return;
     }
+    if (!backup) {
+      setBusy(false);
+      return;
+    }
+    const pickedBackup = backup;
+    const runImport = async (mode: 'merge' | 'replace') => {
+      try {
+        const result = await importBackup(pickedBackup, mode);
+        Alert.alert(
+          mode === 'merge' ? '合并完成' : '恢复完成',
+          mode === 'merge'
+            ? `新增 ${result.addedItems} 件单品、${result.addedOutfits} 套穿搭、${result.addedWearLogs} 条穿着记录。`
+            : `已恢复 ${result.addedItems} 件单品、${result.addedOutfits} 套穿搭、${result.addedWearLogs} 条穿着记录。`,
+        );
+      } catch (error) {
+        Alert.alert(
+          '导入没成功',
+          error instanceof Error ? error.message : '这份备份没能导入，再试一次吧。',
+        );
+      } finally {
+        setBusy(false);
+      }
+    };
+    Alert.alert(
+      '导入这份备份？',
+      `备份里有 ${backup.items.length} 件单品、${backup.outfits.length} 套穿搭、${backup.wearLog?.length ?? 0} 条穿着记录。\n\n覆盖恢复：删掉本机现在的全部单品、组合和穿着记录，用备份替换。\n合并导入：保留现在的，只新增备份里没有的（同 id 跳过）。`,
+      [
+        {
+          text: '取消',
+          style: 'cancel',
+          onPress: () => setBusy(false),
+        },
+        {
+          text: '合并导入',
+          onPress: () => {
+            void runImport('merge');
+          },
+        },
+        {
+          text: '覆盖恢复',
+          style: 'destructive',
+          onPress: () => {
+            void runImport('replace');
+          },
+        },
+      ],
+      { cancelable: false },
+    );
   }, [busy, importBackup]);
 
   return (
@@ -153,6 +175,21 @@ export default function ProfileScreen() {
             </View>
           ))}
         </View>
+
+        <Text style={styles.sectionTitle}>收纳</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/boxes')}
+          style={({ pressed }) => [styles.actionRow, pressed ? styles.pressed : null]}
+        >
+          <Ionicons name="cube-outline" size={22} color={colors.primary} />
+          <View style={styles.actionTextWrap}>
+            <Text style={styles.actionText}>收纳箱子清单</Text>
+            <Text style={styles.actionHint}>
+              按箱号查看换季收纳的单品，找东西不用一个个箱子翻
+            </Text>
+          </View>
+        </Pressable>
 
         <Text style={styles.sectionTitle}>本地备份</Text>
         <Pressable

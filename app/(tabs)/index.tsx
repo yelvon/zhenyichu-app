@@ -11,9 +11,11 @@ import { useWardrobe } from '../../src/context/WardrobeContext';
 import {
   CATEGORIES,
   DEMO_OUTFITS,
+  RETURN_STATUSES,
   type Category,
   type WardrobeItem,
 } from '../../src/data/demoItems';
+import { daysUntilISO } from '../../src/lib/dates';
 import { colors, radius, softShadow, spacing } from '../../src/theme';
 
 const CATEGORY_ICONS: Record<Category, React.ComponentProps<typeof Ionicons>['name']> = {
@@ -35,6 +37,18 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { items, outfits } = useWardrobe();
   const [outfitIndex, setOutfitIndex] = useState(0);
+
+  // 取回提醒：送洗/维修/借出且预计取回日在 3 天内（含已逾期）
+  const dueReminders = useMemo(() => {
+    return items
+      .filter((item) => RETURN_STATUSES.includes(item.status))
+      .map((item) => ({ item, inDays: daysUntilISO(item.expectedReturn) }))
+      .filter(
+        (entry): entry is { item: WardrobeItem; inDays: number } =>
+          entry.inDays !== null && entry.inDays <= 3,
+      )
+      .sort((a, b) => a.inDays - b.inDays);
+  }, [items]);
 
   const counts = useMemo(() => {
     const map = new Map<Category, number>();
@@ -134,6 +148,53 @@ export default function HomeScreen() {
           <Text style={styles.heroButtonText}>换一套</Text>
         </Pressable>
       </LinearGradient>
+
+      {dueReminders.length > 0 ? (
+        <View style={styles.reminderCard}>
+          <View style={styles.reminderHeader}>
+            <Ionicons
+              name="notifications-outline"
+              size={19}
+              color={colors.primaryDeep}
+            />
+            <Text style={styles.reminderTitle}>
+              取回提醒（{dueReminders.length}）
+            </Text>
+          </View>
+          {dueReminders.map(({ item, inDays }) => (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              onPress={() => onPressItem(item.id)}
+              style={({ pressed }) => [
+                styles.reminderRow,
+                pressed ? styles.pressed : null,
+              ]}
+            >
+              <Text style={styles.reminderName} numberOfLines={1}>
+                {item.name}
+              </Text>
+              <Text
+                style={[
+                  styles.reminderDue,
+                  inDays < 0 ? styles.reminderOverdue : null,
+                ]}
+              >
+                {item.status}
+                {item.status === '借出' && item.lentTo
+                  ? `给${item.lentTo}`
+                  : ''}
+                {' · '}
+                {inDays < 0
+                  ? `已逾期 ${-inDays} 天`
+                  : inDays === 0
+                    ? '今天取回'
+                    : `${inDays} 天后取回`}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
 
       <View style={styles.categoryRow}>
         {CATEGORIES.map((category) => (
@@ -244,6 +305,29 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   heroButtonText: { fontSize: 14, color: '#FFFFFF', fontWeight: '600' },
+  reminderCard: {
+    backgroundColor: colors.primarySofter,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    borderRadius: radius.card,
+    padding: 16,
+    marginTop: 16,
+  },
+  reminderHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  reminderTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
+  reminderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingTop: 12,
+    marginTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
+  },
+  reminderName: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.text },
+  reminderDue: { fontSize: 13, color: colors.textSecondary },
+  reminderOverdue: { color: '#C93A4B', fontWeight: '700' },
   categoryRow: { flexDirection: 'row', gap: 10, marginTop: spacing.sectionGap },
   categoryBlock: {
     flex: 1,
