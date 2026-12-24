@@ -40,6 +40,7 @@ export default function WardrobeScreen() {
   const [category, setCategory] = useState<CategoryFilter>(ALL);
   const [subcategory, setSubcategory] = useState<string>(ALL);
   const [query, setQuery] = useState('');
+  const [onlyIncomplete, setOnlyIncomplete] = useState(false);
 
   // 多选模式：长按卡片进入，换季时一整柜一起改状态/季节/箱号
   const [selectMode, setSelectMode] = useState(false);
@@ -69,12 +70,25 @@ export default function WardrobeScreen() {
   const filtered = useMemo(() => {
     const q = query.trim();
     return items.filter((item) => {
+      if (onlyIncomplete && !item.incomplete) return false;
       if (category !== ALL && item.category !== category) return false;
       if (subcategory !== ALL && item.subcategory !== subcategory) return false;
       if (q && !item.name.includes(q) && !item.subcategory.includes(q)) return false;
       return true;
     });
-  }, [items, category, subcategory, query]);
+  }, [items, category, subcategory, query, onlyIncomplete]);
+
+  const incompleteCount = useMemo(
+    () => items.filter((item) => item.incomplete).length,
+    [items],
+  );
+
+  // 待完善全部补完后自动关掉筛选，避免停在空列表
+  useEffect(() => {
+    if (onlyIncomplete && incompleteCount === 0) {
+      setOnlyIncomplete(false);
+    }
+  }, [onlyIncomplete, incompleteCount]);
 
   const onSelectCategory = useCallback((label: string) => {
     setCategory(label as CategoryFilter);
@@ -201,6 +215,7 @@ export default function WardrobeScreen() {
             gradientTo={item.gradient[1]}
             tileHeight={item.tileHeight}
             imageUri={item.imageUri}
+            incomplete={item.incomplete}
           />
         </View>
       );
@@ -220,6 +235,14 @@ export default function WardrobeScreen() {
       <View style={styles.titleRow}>
         <Text style={styles.title}>我的衣橱</Text>
         <View style={styles.titleActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="批量快速建档"
+            onPress={() => router.push('/batch-add')}
+            style={styles.filterBadge}
+          >
+            <Ionicons name="images-outline" size={20} color={colors.primary} />
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="收纳箱子"
@@ -298,6 +321,17 @@ export default function WardrobeScreen() {
           />
         ))}
       </View>
+
+      {incompleteCount > 0 || onlyIncomplete ? (
+        <View style={styles.chipRow}>
+          <Chip
+            label={`待完善（${incompleteCount}）`}
+            selected={onlyIncomplete}
+            onPress={() => setOnlyIncomplete((prev) => !prev)}
+            variant="soft"
+          />
+        </View>
+      ) : null}
 
       <Text style={styles.countText}>{countText}</Text>
     </View>

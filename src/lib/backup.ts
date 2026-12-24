@@ -124,6 +124,8 @@ export function parseBackup(text: string): BackupFile {
       (item.statusSince !== undefined &&
         (typeof item.statusSince !== 'string' ||
           !isValidISODate(item.statusSince))) ||
+      (item.incomplete !== undefined &&
+        typeof item.incomplete !== 'boolean') ||
       (item.expectedReturn !== undefined &&
         (typeof item.expectedReturn !== 'string' ||
           !isValidISODate(item.expectedReturn)))

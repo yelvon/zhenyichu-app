@@ -31,7 +31,15 @@ export default function ItemDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { items, wearLog, updateItem, deleteItem, toggleWearToday, loading } =
+  const {
+    items,
+    wearLog,
+    updateItem,
+    deleteItem,
+    duplicateItem,
+    toggleWearToday,
+    loading,
+  } =
     useWardrobe();
 
   const item = items.find((entry) => entry.id === id);
@@ -40,6 +48,7 @@ export default function ItemDetailScreen() {
   const [storageBox, setStorageBox] = useState('');
   const [lentTo, setLentTo] = useState('');
   const [expectedReturn, setExpectedReturn] = useState('');
+  const [duplicating, setDuplicating] = useState(false);
 
   // 同步本地表单：切换单品、或从编辑页保存回来（updatedAt 变化）时刷新；
   // 在本页点选状态 chip 不改 item，不会被覆盖
@@ -80,6 +89,24 @@ export default function ItemDetailScreen() {
     });
     Alert.alert('已保存', `状态已更新为「${status}」。`);
   }, [item, status, storageBox, lentTo, expectedReturn, updateItem]);
+
+  const onDuplicate = useCallback(async () => {
+    if (!item || duplicating) return;
+    setDuplicating(true);
+    try {
+      const newId = await duplicateItem(item.id);
+      if (!newId) return;
+      // 直接跳到副本的编辑页，改颜色/名称保存即可
+      router.replace({
+        pathname: '/item/edit/[id]',
+        params: { id: newId },
+      });
+    } catch {
+      Alert.alert('复制没成功', '这件单品没能复制，再试一次吧。');
+    } finally {
+      setDuplicating(false);
+    }
+  }, [item, duplicating, duplicateItem, router]);
 
   const confirmDelete = useCallback(() => {
     if (!item) return;
@@ -209,6 +236,19 @@ export default function ItemDetailScreen() {
           </LinearGradient>
         )}
 
+        {item.incomplete ? (
+          <View style={styles.incompleteBanner}>
+            <Ionicons
+              name="sparkles-outline"
+              size={18}
+              color={colors.primaryDeep}
+            />
+            <Text style={styles.incompleteBannerText}>
+              这件是待完善单品，点右上角「编辑」把名称改成真实名字保存后，标记会自动去掉。
+            </Text>
+          </View>
+        ) : null}
+
         <Text style={styles.name}>{item.name}</Text>
         <Text style={styles.meta}>
           {item.category} · {item.subcategory}
@@ -310,6 +350,20 @@ export default function ItemDetailScreen() {
 
         <Pressable
           accessibilityRole="button"
+          onPress={onDuplicate}
+          style={({ pressed }) => [
+            styles.duplicateRow,
+            pressed ? styles.pressed : null,
+          ]}
+        >
+          <Ionicons name="copy-outline" size={18} color={colors.primary} />
+          <Text style={styles.duplicateText}>
+            {duplicating ? '复制中…' : '复制单品（同款不同色）'}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
           onPress={confirmDelete}
           style={({ pressed }) => [styles.deleteRow, pressed ? styles.pressed : null]}
         >
@@ -357,6 +411,21 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: 'rgba(255,255,255,0.92)',
     letterSpacing: 6,
+  },
+  incompleteBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.cardSmall,
+    padding: 14,
+    marginTop: 16,
+  },
+  incompleteBannerText: {
+    flex: 1,
+    fontSize: 13,
+    color: colors.primaryDeep,
+    lineHeight: 19,
   },
   name: { fontSize: 24, fontWeight: '700', color: colors.text, marginTop: 18 },
   meta: { fontSize: 14, color: colors.textSecondary, marginTop: 6 },
@@ -422,6 +491,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   saveButtonText: { fontSize: 17, fontWeight: '700', color: '#FFFFFF' },
+  duplicateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.input,
+    minHeight: 50,
+    marginTop: 18,
+  },
+  duplicateText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.primaryDeep,
+  },
   deleteRow: {
     alignItems: 'center',
     paddingVertical: 16,

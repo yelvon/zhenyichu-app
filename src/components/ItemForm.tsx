@@ -175,6 +175,11 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
           ? trimmedReturn || undefined
           : undefined,
         photoPath: initial?.photoPath,
+        // 待完善标记：名称还是占位名（没改过）就保留，改过名称才去掉，
+        // 免得点进编辑页看一眼保存就误清
+        incomplete: initial?.incomplete
+          ? trimmed === initial.name
+          : false,
         tileHeight:
           initial?.tileHeight ?? 150 + (trimmed.length % 4) * 18,
         isDemo: initial?.isDemo,
@@ -202,6 +207,15 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
     >
+      {initial?.incomplete ? (
+        <View style={styles.incompleteBanner}>
+          <Ionicons name="sparkles-outline" size={18} color={colors.primaryDeep} />
+          <Text style={styles.incompleteBannerText}>
+            这件是待完善单品，把名称改成真实名字（顺便补颜色等信息）保存后，标记会自动去掉；名称没改的话标记会保留。
+          </Text>
+        </View>
+      ) : null}
+
       <View style={styles.photoArea}>
         {displayUri ? (
           <View style={styles.photoPreviewWrap}>
@@ -388,6 +402,21 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 20 },
+  incompleteBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.cardSmall,
+    padding: 14,
+    marginTop: 8,
+  },
+  incompleteBannerText: {
+    flex: 1,
+    fontSize: 13,
+    color: colors.primaryDeep,
+    lineHeight: 19,
+  },
   photoArea: {
     borderWidth: 1.5,
     borderStyle: 'dashed',

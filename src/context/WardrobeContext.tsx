@@ -67,6 +67,13 @@ interface WardrobeContextValue {
   wearLog: WearLogEntry[];
   loading: boolean;
   addItem: (item: WardrobeItem, pickedImageUri?: string) => Promise<void>;
+  /** 批量快速建档：多张照片一次进衣橱（待完善标记由调用方打好） */
+  /** 返回成功/失败件数，单件失败不回滚整批 */
+  addItemsBatch: (
+    entries: { item: WardrobeItem; pickedImageUri: string }[],
+  ) => Promise<{ added: number; failed: number }>;
+  /** 复制单品（同款不同色）：返回新单品 id，照片文件复制一份不共用 */
+  duplicateItem: (id: string) => Promise<string | null>;
   updateItem: (
     item: WardrobeItem,
     options?: { pickedImageUri?: string; photoRemoved?: boolean },
@@ -183,6 +190,83 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       });
     },
     [],
+  );
+
+  const addItemsBatch = useCallback(
+    async (entries: { item: WardrobeItem; pickedImageUri: string }[]) => {
+      // 逐件导入：照片复制进 App 沙盒再入库，单件失败不回滚整批，
+      // 结果里报成功/失败件数
+      const now = Date.now();
+      const saved: WardrobeItem[] = [];
+      let failed = 0;
+      for (const [index, entry] of entries.entries()) {
+        let photoPath: string | undefined;
+        try {
+          photoPath = await copyPhotoIntoSandbox(entry.pickedImageUri);
+          const toSave = withDisplayUri(
+            normalizeStatusFields({
+              ...entry.item,
+              photoPath,
+              // 保持选图顺序：先选的排前面（列表按创建时间倒序）
+              createdAt: now - index,
+              updatedAt: now - index,
+            }),
+          );
+          await insertItem(toSave);
+          saved.push(toSave);
+        } catch {
+          failed += 1;
+          if (photoPath) {
+            await deletePhotoFile(photoPath);
+          }
+        }
+      }
+      if (saved.length > 0) {
+        setItems((prev) => [...saved, ...prev]);
+      }
+      return { added: saved.length, failed };
+    },
+    [],
+  );
+
+  const duplicateItem = useCallback(
+    async (id: string) => {
+      const source = items.find((item) => item.id === id);
+      if (!source) return null;
+      const now = Date.now();
+      const photoPath = source.photoPath
+        ? await copyPhotoIntoSandbox(photoUri(source.photoPath))
+        : undefined;
+      const copy: WardrobeItem = withDisplayUri({
+        ...source,
+        id: `item-${now}-${Math.random().toString(36).slice(2, 8)}`,
+        name: `${source.name}（副本）`,
+        photoPath,
+        imageUri: undefined,
+        // 副本先回到「在家」，箱号/借给谁/预计取回日不沿用；
+        // 打待完善标记，提醒改颜色等信息，编辑保存后自动去掉
+        status: '在家',
+        storageBox: undefined,
+        lentTo: undefined,
+        expectedReturn: undefined,
+        statusSince: todayLocalISO(),
+        incomplete: true,
+        isDemo: false,
+        createdAt: now,
+        updatedAt: now,
+      });
+      try {
+        await insertItem(copy);
+      } catch (error) {
+        if (photoPath) {
+          await deletePhotoFile(photoPath);
+        }
+        throw error;
+      }
+      setItems((prev) => [copy, ...prev]);
+      return copy.id;
+    },
+    [items],
   );
 
   const updateItem = useCallback(
@@ -465,6 +549,8 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       wearLog,
       loading,
       addItem,
+      addItemsBatch,
+      duplicateItem,
       updateItem,
       deleteItem,
       clearDemoItems,
@@ -482,6 +568,8 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       wearLog,
       loading,
       addItem,
+      addItemsBatch,
+      duplicateItem,
       updateItem,
       deleteItem,
       clearDemoItems,

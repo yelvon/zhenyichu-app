@@ -62,6 +62,7 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
       photo_path TEXT,
       tile_height INTEGER NOT NULL DEFAULT 170,
       is_demo INTEGER NOT NULL DEFAULT 0,
+      is_incomplete INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     );
@@ -101,6 +102,11 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
   }
   if (!columnNames.has('expected_return')) {
     await db.execAsync('ALTER TABLE items ADD COLUMN expected_return TEXT');
+  }
+  if (!columnNames.has('is_incomplete')) {
+    await db.execAsync(
+      'ALTER TABLE items ADD COLUMN is_incomplete INTEGER NOT NULL DEFAULT 0',
+    );
   }
   // 旧单品没有状态起始日：用创建时间（本地日期）回填
   await db.execAsync(
@@ -171,6 +177,7 @@ interface ItemRow {
   photo_path: string | null;
   tile_height: number;
   is_demo: number;
+  is_incomplete: number;
   created_at: number;
   updated_at: number;
 }
@@ -204,6 +211,7 @@ function rowToItem(row: ItemRow): WardrobeItem {
     imageUri: row.photo_path ? photoUri(row.photo_path) : undefined,
     tileHeight: row.tile_height,
     isDemo: row.is_demo === 1,
+    incomplete: row.is_incomplete === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -219,8 +227,8 @@ async function insertItemRow(
       id, name, category, subcategory, color_name, gradient_from, gradient_to,
       price, seasons, status, brand, purchase_date, note, material,
       storage_box, lent_to, status_since, expected_return, photo_path,
-      tile_height, is_demo, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      tile_height, is_demo, is_incomplete, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       item.id,
       item.name,
@@ -243,6 +251,7 @@ async function insertItemRow(
       item.photoPath ?? null,
       item.tileHeight,
       item.isDemo ? 1 : 0,
+      item.incomplete ? 1 : 0,
       item.createdAt ?? now,
       item.updatedAt ?? now,
     ],
@@ -270,7 +279,7 @@ export async function updateItemRow(item: WardrobeItem): Promise<void> {
       gradient_from = ?, gradient_to = ?, price = ?, seasons = ?, status = ?,
       brand = ?, purchase_date = ?, note = ?, material = ?,
       storage_box = ?, lent_to = ?, status_since = ?, expected_return = ?,
-      photo_path = ?, tile_height = ?,
+      photo_path = ?, tile_height = ?, is_incomplete = ?,
       updated_at = ?
      WHERE id = ?`,
     [
@@ -293,6 +302,7 @@ export async function updateItemRow(item: WardrobeItem): Promise<void> {
       item.expectedReturn ?? null,
       item.photoPath ?? null,
       item.tileHeight,
+      item.incomplete ? 1 : 0,
       Date.now(),
       item.id,
     ],
@@ -312,7 +322,7 @@ export async function updateItemRowsBatch(
           gradient_from = ?, gradient_to = ?, price = ?, seasons = ?, status = ?,
           brand = ?, purchase_date = ?, note = ?, material = ?,
           storage_box = ?, lent_to = ?, status_since = ?, expected_return = ?,
-          photo_path = ?, tile_height = ?, updated_at = ?
+          photo_path = ?, tile_height = ?, is_incomplete = ?, updated_at = ?
          WHERE id = ?`,
         [
           item.name,
@@ -334,6 +344,7 @@ export async function updateItemRowsBatch(
           item.expectedReturn ?? null,
           item.photoPath ?? null,
           item.tileHeight,
+          item.incomplete ? 1 : 0,
           Date.now(),
           item.id,
         ],

@@ -103,6 +103,7 @@ export default function HomeScreen() {
             gradientTo={item.gradient[1]}
             tileHeight={item.tileHeight}
             imageUri={item.imageUri}
+            incomplete={item.incomplete}
           />
         </View>
       );

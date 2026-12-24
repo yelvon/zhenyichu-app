@@ -27,6 +27,10 @@ export default function RootLayout() {
         <Stack.Screen name="item/[id]" />
         <Stack.Screen name="boxes" />
         <Stack.Screen
+          name="batch-add"
+          options={{ presentation: 'modal', headerShown: false }}
+        />
+        <Stack.Screen
           name="item/edit/[id]"
           options={{ presentation: 'modal', headerShown: false }}
         />

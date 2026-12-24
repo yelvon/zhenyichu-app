@@ -17,6 +17,8 @@ interface ItemCardProps {
   onLongPressItem?: (id: string) => void;
   /** 多选模式中是否被选中（undefined = 非多选模式） */
   selected?: boolean;
+  /** 批量建档待完善标记 */
+  incomplete?: boolean;
   name: string;
   subcategory: string;
   price: number;
@@ -33,6 +35,7 @@ export const ItemCard = memo(function ItemCard({
   onPressItem,
   onLongPressItem,
   selected,
+  incomplete,
   name,
   subcategory,
   price,
@@ -87,6 +90,11 @@ export const ItemCard = memo(function ItemCard({
           ) : null}
         </View>
       ) : null}
+      {incomplete ? (
+        <View style={styles.incompleteBadge}>
+          <Text style={styles.incompleteBadgeText}>待完善</Text>
+        </View>
+      ) : null}
       <View style={styles.body}>
         <Text style={styles.name} numberOfLines={2}>
           {name}
@@ -126,6 +134,17 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.textMuted,
   },
+  incompleteBadge: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    backgroundColor: colors.primary,
+    borderRadius: radius.chip,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    zIndex: 1,
+  },
+  incompleteBadgeText: { fontSize: 11, fontWeight: '700', color: '#FFFFFF' },
   media: {
     width: '100%',
     borderTopLeftRadius: radius.card,

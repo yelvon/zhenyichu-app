@@ -33,7 +33,13 @@ export default function AddItemScreen() {
           <Ionicons name="chevron-back" size={26} color={colors.text} />
         </Pressable>
         <Text style={styles.headerTitle}>添加单品</Text>
-        <View style={styles.backButton} />
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.replace('/batch-add')}
+          style={styles.batchButton}
+        >
+          <Text style={styles.batchButtonText}>批量导入</Text>
+        </Pressable>
       </View>
       <ItemForm submitLabel="保存到衣橱" onSubmit={onSubmit} />
     </View>
@@ -56,4 +62,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
+  batchButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  batchButtonText: { fontSize: 15, fontWeight: '600', color: colors.primary },
 });

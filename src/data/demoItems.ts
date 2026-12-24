@@ -50,6 +50,8 @@ export interface WardrobeItem {
   imageUri?: string;
   /** 瀑布流不等高：占位块高度（px） */
   tileHeight: number;
+  /** 批量快速建档的待完善标记：编辑保存后自动去掉 */
+  incomplete?: boolean;
   isDemo?: boolean;
   createdAt?: number;
   updatedAt?: number;
