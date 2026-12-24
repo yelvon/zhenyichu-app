@@ -24,8 +24,15 @@ import { colors, radius, softShadow, spacing } from '../../src/theme';
 export default function ProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { items, outfits, wearLog, clearDemoItems, hasDemoItems, importBackup } =
-    useWardrobe();
+  const {
+    items,
+    outfits,
+    wearLog,
+    documents,
+    clearDemoItems,
+    hasDemoItems,
+    importBackup,
+  } = useWardrobe();
   const [busy, setBusy] = useState(false);
 
   const totalValue = useMemo(
@@ -60,18 +67,32 @@ export default function ProfileScreen() {
 
   const onExport = useCallback(async () => {
     if (busy) return;
-    setBusy(true);
-    try {
-      await exportBackup(items, outfits, wearLog);
-    } catch (error) {
+    const doExport = async () => {
+      setBusy(true);
+      try {
+        await exportBackup(items, outfits, wearLog, documents);
+      } catch (error) {
+        Alert.alert(
+          '导出没成功',
+          error instanceof Error ? error.message : '备份文件没能生成，再试一次吧。',
+        );
+      } finally {
+        setBusy(false);
+      }
+    };
+    if (documents.length > 0) {
       Alert.alert(
-        '导出没成功',
-        error instanceof Error ? error.message : '备份文件没能生成，再试一次吧。',
+        '备份包含首饰凭证',
+        `这份备份会带上保险箱里的 ${documents.length} 份凭证照片（证书/发票），分享出去对方就能看到。确定导出吗？`,
+        [
+          { text: '取消', style: 'cancel' },
+          { text: '确定导出', onPress: () => void doExport() },
+        ],
       );
-    } finally {
-      setBusy(false);
+      return;
     }
-  }, [busy, items, outfits, wearLog]);
+    await doExport();
+  }, [busy, items, outfits, wearLog, documents]);
 
   const onImport = useCallback(async () => {
     if (busy) return;
@@ -98,8 +119,8 @@ export default function ProfileScreen() {
         Alert.alert(
           mode === 'merge' ? '合并完成' : '恢复完成',
           mode === 'merge'
-            ? `新增 ${result.addedItems} 件单品、${result.addedOutfits} 套穿搭、${result.addedWearLogs} 条穿着记录。`
-            : `已恢复 ${result.addedItems} 件单品、${result.addedOutfits} 套穿搭、${result.addedWearLogs} 条穿着记录。`,
+            ? `新增 ${result.addedItems} 件单品、${result.addedOutfits} 套穿搭、${result.addedWearLogs} 条穿着记录、${result.addedDocuments} 份首饰凭证${result.skippedDocuments > 0 ? `（跳过 ${result.skippedDocuments} 份重复或无对应单品的凭证）` : ''}。`
+            : `已恢复 ${result.addedItems} 件单品、${result.addedOutfits} 套穿搭、${result.addedWearLogs} 条穿着记录、${result.addedDocuments} 份首饰凭证。保险箱 PIN 不在备份里，进保险箱重新设置即可。`,
         );
       } catch (error) {
         Alert.alert(
@@ -200,6 +221,20 @@ export default function ProfileScreen() {
             <Text style={styles.actionText}>穿搭日历</Text>
             <Text style={styles.actionHint}>
               按月回看每天穿了什么，忘了记的可以补记
+            </Text>
+          </View>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/vault')}
+          style={({ pressed }) => [styles.actionRow, pressed ? styles.pressed : null]}
+        >
+          <Ionicons name="lock-closed-outline" size={22} color={colors.primary} />
+          <View style={styles.actionTextWrap}>
+            <Text style={styles.actionText}>首饰保险箱</Text>
+            <Text style={styles.actionHint}>
+              证书和发票照片，PIN 锁防随手翻看
             </Text>
           </View>
         </Pressable>

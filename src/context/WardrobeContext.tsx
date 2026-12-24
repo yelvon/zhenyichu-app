@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import {
   createContext,
   useCallback,
@@ -11,6 +12,8 @@ import {
 
 import {
   RETURN_STATUSES,
+  type DocumentKind,
+  type ItemDocument,
   type ItemStatus,
   type Outfit,
   type Season,
@@ -19,13 +22,16 @@ import {
 } from '../data/demoItems';
 import {
   deleteDemoItems as dbDeleteDemoItems,
+  deleteDocumentRow,
   deleteItemRow,
   deleteOutfitRow,
   deleteWearLogForItemDate,
   deleteWearLogForOutfitDate,
+  insertDocument,
   insertItem,
   insertOutfit,
   insertWearLogEntries,
+  loadDocuments,
   loadItems,
   loadOutfits,
   loadWearLog,
@@ -35,7 +41,9 @@ import {
   updateItemRowsBatch,
 } from '../db/database';
 import {
+  deleteAllDocumentPhotos,
   deleteAllItemPhotos,
+  materializeBackupDocuments,
   materializeBackupItems,
   type BackupFile,
 } from '../lib/backup';
@@ -45,6 +53,13 @@ import {
   syncReturnReminder,
 } from '../lib/notifications';
 import { copyPhotoIntoSandbox, deletePhotoFile, photoUri } from '../lib/photos';
+import {
+  changeVaultPin,
+  hasVaultPin,
+  resetVaultPin,
+  setVaultPin,
+  verifyVaultPin,
+} from '../lib/vault';
 import { isOutfitWornToday } from '../lib/wear';
 
 /**
@@ -65,6 +80,24 @@ interface WardrobeContextValue {
   items: WardrobeItem[];
   outfits: Outfit[];
   wearLog: WearLogEntry[];
+  documents: ItemDocument[];
+  /** 保险箱是否已解锁（离开相关页面/App 切后台自动上锁） */
+  vaultUnlocked: boolean;
+  vaultHasPin: boolean;
+  setupVaultPin: (pin: string) => Promise<void>;
+  unlockVault: (pin: string) => Promise<boolean>;
+  lockVault: () => void;
+  changeVaultPin: (currentPin: string, nextPin: string) => Promise<boolean>;
+  resetVaultPin: () => Promise<void>;
+  /** 拍照/选图期间暂停切后台上锁 */
+  setVaultLockPaused: (paused: boolean) => void;
+  addDocument: (
+    itemId: string,
+    kind: DocumentKind,
+    pickedImageUri: string,
+    note?: string,
+  ) => Promise<void>;
+  deleteDocument: (id: string) => Promise<void>;
   loading: boolean;
   addItem: (item: WardrobeItem, pickedImageUri?: string) => Promise<void>;
   /** 批量快速建档：多张照片一次进衣橱（待完善标记由调用方打好） */
@@ -98,6 +131,8 @@ interface WardrobeContextValue {
     addedItems: number;
     addedOutfits: number;
     addedWearLogs: number;
+    addedDocuments: number;
+    skippedDocuments: number;
   }>;
 }
 
@@ -138,17 +173,24 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<WardrobeItem[]>([]);
   const [outfits, setOutfits] = useState<Outfit[]>([]);
   const [wearLog, setWearLog] = useState<WearLogEntry[]>([]);
+  const [documents, setDocuments] = useState<ItemDocument[]>([]);
+  const [vaultUnlocked, setVaultUnlocked] = useState(false);
+  const [vaultHasPin, setVaultHasPin] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const reload = useCallback(async () => {
-    const [loadedItems, loadedOutfits, loadedWearLog] = await Promise.all([
-      loadItems(),
-      loadOutfits(),
-      loadWearLog(),
-    ]);
+    const [loadedItems, loadedOutfits, loadedWearLog, loadedDocuments] =
+      await Promise.all([
+        loadItems(),
+        loadOutfits(),
+        loadWearLog(),
+        loadDocuments(),
+      ]);
     setItems(loadedItems);
     setOutfits(loadedOutfits);
     setWearLog(loadedWearLog);
+    setDocuments(loadedDocuments);
+    setVaultHasPin(await hasVaultPin());
     return loadedItems;
   }, []);
 
@@ -169,6 +211,97 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, [reload]);
+
+  const vaultLockPauseCount = useRef(0);
+  const setVaultLockPaused = useCallback((paused: boolean) => {
+    vaultLockPauseCount.current = Math.max(
+      0,
+      vaultLockPauseCount.current + (paused ? 1 : -1),
+    );
+  }, []);
+
+  // App 切到后台就给保险箱上锁（拍照/选图暂停期间除外）
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' && vaultLockPauseCount.current === 0) {
+        setVaultUnlocked(false);
+      }
+    });
+    return () => subscription.remove();
+  }, []);
+
+  const lockVault = useCallback(() => {
+    setVaultUnlocked(false);
+  }, []);
+
+  const setupVaultPin = useCallback(async (pin: string) => {
+    if (await hasVaultPin()) return;
+    await setVaultPin(pin);
+    setVaultHasPin(true);
+    setVaultUnlocked(true);
+  }, []);
+
+  const unlockVault = useCallback(async (pin: string) => {
+    const ok = await verifyVaultPin(pin);
+    if (ok) setVaultUnlocked(true);
+    return ok;
+  }, []);
+
+  const changeVaultPinAction = useCallback(
+    async (currentPin: string, nextPin: string) => {
+      return changeVaultPin(currentPin, nextPin);
+    },
+    [],
+  );
+
+  const resetVaultPinAction = useCallback(async () => {
+    await resetVaultPin();
+    setVaultHasPin(false);
+    setVaultUnlocked(false);
+  }, []);
+
+  const addDocument = useCallback(
+    async (
+      itemId: string,
+      kind: DocumentKind,
+      pickedImageUri: string,
+      note?: string,
+    ) => {
+      const owner = items.find((item) => item.id === itemId);
+      if (!owner || owner.category !== '首饰') {
+        throw new Error('凭证只能挂在首饰单品下。');
+      }
+      const photoPath = await copyPhotoIntoSandbox(pickedImageUri);
+      const now = Date.now();
+      const doc: ItemDocument = {
+        id: `doc-${now}-${Math.random().toString(36).slice(2, 8)}`,
+        itemId,
+        kind,
+        photoPath,
+        imageUri: photoUri(photoPath),
+        note: note?.trim() || undefined,
+        createdAt: now,
+      };
+      try {
+        await insertDocument(doc);
+      } catch (error) {
+        await deletePhotoFile(photoPath);
+        throw error;
+      }
+      setDocuments((prev) => [doc, ...prev]);
+    },
+    [items],
+  );
+
+  const deleteDocument = useCallback(
+    async (id: string) => {
+      const target = documents.find((doc) => doc.id === id);
+      await deleteDocumentRow(id);
+      await deletePhotoFile(target?.photoPath);
+      setDocuments((prev) => prev.filter((doc) => doc.id !== id));
+    },
+    [documents],
+  );
 
   const addItem = useCallback(
     async (item: WardrobeItem, pickedImageUri?: string) => {
@@ -309,8 +442,13 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   const deleteItem = useCallback(
     async (id: string) => {
       const target = items.find((item) => item.id === id);
+      const targetDocs = documents.filter((doc) => doc.itemId === id);
       await deleteItemRow(id);
       await deletePhotoFile(target?.photoPath);
+      for (const doc of targetDocs) {
+        await deletePhotoFile(doc.photoPath);
+      }
+      setDocuments((prev) => prev.filter((doc) => doc.itemId !== id));
       await cancelReturnReminder(id);
       setItems((prev) => prev.filter((item) => item.id !== id));
       setWearLog((prev) => prev.filter((entry) => entry.itemId !== id));
@@ -321,14 +459,19 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         })),
       );
     },
-    [items],
+    [items, documents],
   );
 
   const clearDemoItems = useCallback(async () => {
     const demoIds = new Set(
       items.filter((item) => item.isDemo).map((item) => item.id),
     );
+    const demoDocs = documents.filter((doc) => demoIds.has(doc.itemId));
     await dbDeleteDemoItems();
+    for (const doc of demoDocs) {
+      await deletePhotoFile(doc.photoPath);
+    }
+    setDocuments((prev) => prev.filter((doc) => !demoIds.has(doc.itemId)));
     for (const id of demoIds) {
       await cancelReturnReminder(id);
     }
@@ -340,7 +483,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         itemIds: outfit.itemIds.filter((itemId) => !demoIds.has(itemId)),
       })),
     );
-  }, [items]);
+  }, [items, documents]);
 
   const addOutfit = useCallback(async (name: string, itemIds: string[]) => {
     const now = Date.now();
@@ -524,12 +667,20 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         for (const item of items) {
           await cancelReturnReminder(item.id);
         }
-        await deleteAllItemPhotos(items);
+        // 先把备份照片写好再删旧图，写失败旧数据还在
         const restored = await materializeBackupItems(backup, new Set());
-        const { addedWearLogs } = await replaceAllData(
+        const restoredDocs = await materializeBackupDocuments(
+          backup,
+          new Set(),
+          new Set(backup.items.map((item) => item.id)),
+        );
+        await deleteAllItemPhotos(items);
+        await deleteAllDocumentPhotos(documents);
+        const { addedWearLogs, addedDocuments } = await replaceAllData(
           restored,
           backup.outfits,
           backupWearLog,
+          restoredDocs,
         );
         const loaded = await reload();
         for (const item of loaded) {
@@ -539,18 +690,38 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
           addedItems: restored.length,
           addedOutfits: backup.outfits.length,
           addedWearLogs,
+          addedDocuments,
+          skippedDocuments:
+            (backup.documents?.length ?? 0) - addedDocuments,
         };
       }
       const existingIds = new Set(items.map((item) => item.id));
+      const existingDocIds = new Set(documents.map((doc) => doc.id));
       const restored = await materializeBackupItems(backup, existingIds);
-      const result = await mergeData(restored, backup.outfits, backupWearLog);
+      const restoredDocs = await materializeBackupDocuments(
+        backup,
+        existingDocIds,
+        new Set([
+          ...existingIds,
+          ...backup.items.map((item) => item.id),
+        ]),
+      );
+      const result = await mergeData(
+        restored,
+        backup.outfits,
+        backupWearLog,
+        restoredDocs,
+      );
+      // 已存在/无照片被跳过的凭证也计入跳过数
+      result.skippedDocuments +=
+        (backup.documents?.length ?? 0) - restoredDocs.length;
       const loaded = await reload();
       for (const item of loaded) {
         await syncReturnReminder(item);
       }
       return result;
     },
-    [items, reload],
+    [items, documents, reload],
   );
 
   const value = useMemo<WardrobeContextValue>(
@@ -558,6 +729,17 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       items,
       outfits,
       wearLog,
+      documents,
+      vaultUnlocked,
+      vaultHasPin,
+      setupVaultPin,
+      unlockVault,
+      lockVault,
+      changeVaultPin: changeVaultPinAction,
+      resetVaultPin: resetVaultPinAction,
+      addDocument,
+      deleteDocument,
+      setVaultLockPaused,
       loading,
       addItem,
       addItemsBatch,
@@ -578,6 +760,17 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       items,
       outfits,
       wearLog,
+      documents,
+      vaultUnlocked,
+      vaultHasPin,
+      setupVaultPin,
+      unlockVault,
+      lockVault,
+      changeVaultPinAction,
+      resetVaultPinAction,
+      addDocument,
+      deleteDocument,
+      setVaultLockPaused,
       loading,
       addItem,
       addItemsBatch,

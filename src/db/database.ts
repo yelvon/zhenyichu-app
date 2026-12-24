@@ -4,6 +4,7 @@
  *
  * 表：items（单品全部字段）、outfits + outfit_items（穿搭组合）、
  *     wear_log（穿着记录，冷宫清单/穿搭日历/单次成本的地基）、
+ *     item_documents（首饰凭证照片，保险箱）、
  *     meta（seeded / demo_cleared 等状态，防演示数据清掉后又种回来）。
  */
 import * as SQLite from 'expo-sqlite';
@@ -15,6 +16,8 @@ import {
   type Outfit,
   type Season,
   type WardrobeItem,
+  type DocumentKind,
+  type ItemDocument,
   type WearLogEntry,
 } from '../data/demoItems';
 import { photoUri } from '../lib/photos';
@@ -91,6 +94,16 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
       ON wear_log (worn_date);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_wear_log_unique
       ON wear_log (item_id, worn_date, IFNULL(outfit_id, ''));
+    CREATE TABLE IF NOT EXISTS item_documents (
+      id TEXT PRIMARY KEY,
+      item_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      photo_path TEXT NOT NULL,
+      note TEXT,
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_item_documents_item
+      ON item_documents (item_id);
   `);
   // 旧版本 items 表没有状态日期两列，逐列补上（新装已在建表语句里）
   const columns = await db.getAllAsync<{ name: string }>(
@@ -122,6 +135,11 @@ async function getMeta(db: SQLite.SQLiteDatabase, key: string): Promise<string |
     [key],
   );
   return row?.value ?? null;
+}
+
+export async function getMetaValue(key: string): Promise<string | null> {
+  const db = await getDb();
+  return getMeta(db, key);
 }
 
 export async function setMeta(key: string, value: string): Promise<void> {
@@ -358,6 +376,7 @@ export async function deleteItemRow(id: string): Promise<void> {
   await db.withTransactionAsync(async () => {
     await db.runAsync('DELETE FROM outfit_items WHERE item_id = ?', [id]);
     await db.runAsync('DELETE FROM wear_log WHERE item_id = ?', [id]);
+    await db.runAsync('DELETE FROM item_documents WHERE item_id = ?', [id]);
     await db.runAsync('DELETE FROM items WHERE id = ?', [id]);
   });
 }
@@ -371,6 +390,9 @@ export async function deleteDemoItems(): Promise<void> {
     );
     await db.runAsync(
       'DELETE FROM wear_log WHERE item_id IN (SELECT id FROM items WHERE is_demo = 1)',
+    );
+    await db.runAsync(
+      'DELETE FROM item_documents WHERE item_id IN (SELECT id FROM items WHERE is_demo = 1)',
     );
     await db.runAsync('DELETE FROM items WHERE is_demo = 1');
     await db.runAsync(
@@ -463,6 +485,50 @@ export async function deleteWearLogForOutfitDate(
   );
 }
 
+// ---------- 首饰凭证（保险箱） ----------
+
+interface ItemDocumentRow {
+  id: string;
+  item_id: string;
+  kind: string;
+  photo_path: string;
+  note: string | null;
+  created_at: number;
+}
+
+function rowToDocument(row: ItemDocumentRow): ItemDocument {
+  return {
+    id: row.id,
+    itemId: row.item_id,
+    kind: row.kind as DocumentKind,
+    photoPath: row.photo_path,
+    imageUri: photoUri(row.photo_path),
+    note: row.note ?? undefined,
+    createdAt: row.created_at,
+  };
+}
+
+export async function loadDocuments(): Promise<ItemDocument[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<ItemDocumentRow>(
+    'SELECT * FROM item_documents ORDER BY created_at DESC',
+  );
+  return rows.map(rowToDocument);
+}
+
+export async function insertDocument(doc: ItemDocument): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    'INSERT INTO item_documents (id, item_id, kind, photo_path, note, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    [doc.id, doc.itemId, doc.kind, doc.photoPath, doc.note ?? null, doc.createdAt],
+  );
+}
+
+export async function deleteDocumentRow(id: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM item_documents WHERE id = ?', [id]);
+}
+
 // ---------- 穿搭组合 ----------
 
 export async function loadOutfits(): Promise<Outfit[]> {
@@ -529,13 +595,16 @@ export async function replaceAllData(
   items: WardrobeItem[],
   outfits: Outfit[],
   wearLog: WearLogEntry[] = [],
-): Promise<{ addedWearLogs: number }> {
+  documents: ItemDocument[] = [],
+): Promise<{ addedWearLogs: number; addedDocuments: number }> {
   const db = await getDb();
   let addedWearLogs = 0;
+  let addedDocuments = 0;
   await db.withTransactionAsync(async () => {
     await db.runAsync('DELETE FROM outfit_items');
     await db.runAsync('DELETE FROM outfits');
     await db.runAsync('DELETE FROM wear_log');
+    await db.runAsync('DELETE FROM item_documents');
     await db.runAsync('DELETE FROM items');
     for (const item of items) await insertItemRow(db, item);
     for (const outfit of outfits) {
@@ -565,12 +634,20 @@ export async function replaceAllData(
       );
       addedWearLogs += result.changes;
     }
+    for (const doc of documents) {
+      if (!itemIds.has(doc.itemId)) continue;
+      const result = await db.runAsync(
+        'INSERT OR IGNORE INTO item_documents (id, item_id, kind, photo_path, note, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [doc.id, doc.itemId, doc.kind, doc.photoPath, doc.note ?? null, doc.createdAt],
+      );
+      addedDocuments += result.changes;
+    }
     await db.runAsync(
       'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
       ['seeded', '1'],
     );
   });
-  return { addedWearLogs };
+  return { addedWearLogs, addedDocuments };
 }
 
 /**
@@ -581,11 +658,20 @@ export async function mergeData(
   items: WardrobeItem[],
   outfits: Outfit[],
   wearLog: WearLogEntry[] = [],
-): Promise<{ addedItems: number; addedOutfits: number; addedWearLogs: number }> {
+  documents: ItemDocument[] = [],
+): Promise<{
+  addedItems: number;
+  addedOutfits: number;
+  addedWearLogs: number;
+  addedDocuments: number;
+  skippedDocuments: number;
+}> {
   const db = await getDb();
   let addedItems = 0;
   let addedOutfits = 0;
   let addedWearLogs = 0;
+  let addedDocuments = 0;
+  let skippedDocuments = 0;
   await db.withTransactionAsync(async () => {
     for (const item of items) {
       const existing = await db.getFirstAsync<{ id: string }>(
@@ -634,10 +720,36 @@ export async function mergeData(
       );
       addedWearLogs += result.changes;
     }
+    for (const doc of documents) {
+      const itemExists = await db.getFirstAsync<{ id: string }>(
+        'SELECT id FROM items WHERE id = ?',
+        [doc.itemId],
+      );
+      if (!itemExists) {
+        // 挂不到单品上的孤儿凭证跳过并计数，不让整批导入失败
+        skippedDocuments += 1;
+        continue;
+      }
+      const result = await db.runAsync(
+        'INSERT OR IGNORE INTO item_documents (id, item_id, kind, photo_path, note, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [doc.id, doc.itemId, doc.kind, doc.photoPath, doc.note ?? null, doc.createdAt],
+      );
+      if (result.changes > 0) {
+        addedDocuments += result.changes;
+      } else {
+        skippedDocuments += 1;
+      }
+    }
     await db.runAsync(
       'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
       ['seeded', '1'],
     );
   });
-  return { addedItems, addedOutfits, addedWearLogs };
+  return {
+    addedItems,
+    addedOutfits,
+    addedWearLogs,
+    addedDocuments,
+    skippedDocuments,
+  };
 }

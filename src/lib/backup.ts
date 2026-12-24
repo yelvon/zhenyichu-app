@@ -8,9 +8,11 @@
  *   app: 'zhenyichu', version: 1, exportedAt: ISO 时间,
  *   items: [{ ...单品全部字段, photoBase64?: string, photoExt?: string }],
  *   outfits: [{ id, name, itemIds, createdAt, updatedAt }],
- *   wearLog?: [{ id, itemId, outfitId?, wornDate, createdAt }]
+ *   wearLog?: [{ id, itemId, outfitId?, wornDate, createdAt }],
+ *   documents?: [{ id, itemId, kind, note?, createdAt, photoBase64, photoExt }]
  * }
- * wearLog 为后加的可选字段：旧备份没有它也能导入，版本号仍为 1。
+ * wearLog/documents 为后加的可选字段：旧备份没有也能导入，版本号仍为 1。
+ * 保险箱 PIN 的哈希和盐不进备份，恢复后重新设置。
  * 照片以 base64 内嵌在 JSON 里，导入时写回 App 沙盒 photos/ 并生成新相对路径。
  */
 import * as DocumentPicker from 'expo-document-picker';
@@ -19,6 +21,8 @@ import * as Sharing from 'expo-sharing';
 
 import {
   CATEGORIES,
+  DOCUMENT_KINDS,
+  type ItemDocument,
   type Outfit,
   type WardrobeItem,
   type WearLogEntry,
@@ -36,6 +40,12 @@ export interface BackupItem extends Omit<WardrobeItem, 'imageUri' | 'photoPath'>
   photoExt?: string;
 }
 
+export interface BackupDocument
+  extends Omit<ItemDocument, 'imageUri' | 'photoPath'> {
+  photoBase64?: string;
+  photoExt?: string;
+}
+
 export interface BackupFile {
   app: 'zhenyichu';
   version: 1;
@@ -44,6 +54,8 @@ export interface BackupFile {
   outfits: Outfit[];
   /** 穿着记录（旧备份可能没有，导入时按空处理；合并导入按 id 去重） */
   wearLog?: WearLogEntry[];
+  /** 首饰凭证（旧备份可能没有；合并导入按 id 去重，孤儿跳过计数） */
+  documents?: BackupDocument[];
 }
 
 /** 组装备份内容（照片读为 base64 内嵌） */
@@ -51,6 +63,7 @@ export async function buildBackup(
   items: WardrobeItem[],
   outfits: Outfit[],
   wearLog: WearLogEntry[] = [],
+  documents: ItemDocument[] = [],
 ): Promise<BackupFile> {
   const backupItems: BackupItem[] = [];
   for (const item of items) {
@@ -62,6 +75,15 @@ export async function buildBackup(
       photoExt: photoPath ? photoExtension(photoPath) : undefined,
     });
   }
+  const backupDocuments: BackupDocument[] = [];
+  for (const doc of documents) {
+    const { imageUri: _imageUri, photoPath, ...rest } = doc;
+    backupDocuments.push({
+      ...rest,
+      photoBase64: await readPhotoBase64(photoPath),
+      photoExt: photoExtension(photoPath),
+    });
+  }
   return {
     app: 'zhenyichu',
     version: 1,
@@ -69,6 +91,7 @@ export async function buildBackup(
     items: backupItems,
     outfits,
     wearLog,
+    documents: backupDocuments,
   };
 }
 
@@ -77,8 +100,9 @@ export async function exportBackup(
   items: WardrobeItem[],
   outfits: Outfit[],
   wearLog: WearLogEntry[] = [],
+  documents: ItemDocument[] = [],
 ): Promise<void> {
-  const backup = await buildBackup(items, outfits, wearLog);
+  const backup = await buildBackup(items, outfits, wearLog, documents);
   const stamp = backup.exportedAt.slice(0, 10).replace(/-/g, '');
   const uri = `${FileSystem.cacheDirectory}zhenyichu-backup-${stamp}.json`;
   await FileSystem.writeAsStringAsync(uri, JSON.stringify(backup), {
@@ -162,6 +186,28 @@ export function parseBackup(text: string): BackupFile {
       }
     }
   }
+  if (raw.documents !== undefined) {
+    if (!Array.isArray(raw.documents)) {
+      throw new Error('备份里有首饰凭证数据不完整，已停止导入。');
+    }
+    for (const doc of raw.documents as unknown[]) {
+      if (
+        !isRecord(doc) ||
+        typeof doc.id !== 'string' ||
+        typeof doc.itemId !== 'string' ||
+        typeof doc.kind !== 'string' ||
+        !(DOCUMENT_KINDS as string[]).includes(doc.kind) ||
+        typeof doc.createdAt !== 'number' ||
+        !Number.isFinite(doc.createdAt) ||
+        (doc.note !== undefined && typeof doc.note !== 'string') ||
+        (doc.photoBase64 !== undefined &&
+          typeof doc.photoBase64 !== 'string') ||
+        (doc.photoExt !== undefined && typeof doc.photoExt !== 'string')
+      ) {
+        throw new Error('备份里有首饰凭证数据不完整，已停止导入。');
+      }
+    }
+  }
   return raw as unknown as BackupFile;
 }
 
@@ -215,5 +261,39 @@ export async function materializeBackupItems(
 export async function deleteAllItemPhotos(items: WardrobeItem[]): Promise<void> {
   for (const item of items) {
     await deletePhotoFile(item.photoPath);
+  }
+}
+
+/**
+ * 把备份里的凭证照片写回沙盒，生成可入库的凭证列表。
+ * skipIds 里的凭证（合并导入时已存在的）不写照片、直接跳过；
+ * 没有照片数据的凭证跳过（凭证必须有图）。
+ */
+export async function materializeBackupDocuments(
+  backup: BackupFile,
+  skipIds: Set<string>,
+  validItemIds?: Set<string>,
+): Promise<ItemDocument[]> {
+  const documents: ItemDocument[] = [];
+  const seenIds = new Set<string>();
+  for (const backupDoc of backup.documents ?? []) {
+    // 已存在、备份内重复、挂不上单品的凭证不写照片，避免文件泄漏
+    if (skipIds.has(backupDoc.id) || seenIds.has(backupDoc.id)) continue;
+    seenIds.add(backupDoc.id);
+    if (validItemIds && !validItemIds.has(backupDoc.itemId)) continue;
+    const { photoBase64, photoExt, ...rest } = backupDoc;
+    if (!photoBase64) continue;
+    const photoPath = await writePhotoBase64(photoBase64, photoExt ?? 'jpg');
+    documents.push({ ...rest, photoPath });
+  }
+  return documents;
+}
+
+/** 覆盖导入前删掉现有全部凭证照片文件 */
+export async function deleteAllDocumentPhotos(
+  documents: ItemDocument[],
+): Promise<void> {
+  for (const doc of documents) {
+    await deletePhotoFile(doc.photoPath);
   }
 }

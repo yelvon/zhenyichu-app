@@ -28,6 +28,7 @@ export default function RootLayout() {
         <Stack.Screen name="boxes" />
         <Stack.Screen name="cold-palace" />
         <Stack.Screen name="calendar" />
+        <Stack.Screen name="vault" />
         <Stack.Screen
           name="batch-add"
           options={{ presentation: 'modal', headerShown: false }}

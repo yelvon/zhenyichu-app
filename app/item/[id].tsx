@@ -34,6 +34,7 @@ export default function ItemDetailScreen() {
   const {
     items,
     wearLog,
+    documents,
     updateItem,
     deleteItem,
     duplicateItem,
@@ -112,7 +113,7 @@ export default function ItemDetailScreen() {
     if (!item) return;
     Alert.alert(
       '删除这件单品？',
-      `「${item.name}」和它的照片会从这台手机上删掉，穿搭组合里也会移除。这个操作不能撤销。`,
+      `「${item.name}」和它的照片会从这台手机上删掉，穿搭组合里也会移除${documents.filter((doc) => doc.itemId === item.id).length > 0 ? `，保险箱里它的 ${documents.filter((doc) => doc.itemId === item.id).length} 份凭证也会一起删掉` : ''}。这个操作不能撤销。`,
       [
         { text: '再想想', style: 'cancel' },
         {
@@ -125,7 +126,7 @@ export default function ItemDetailScreen() {
         },
       ],
     );
-  }, [item, deleteItem, router]);
+  }, [item, deleteItem, router, documents]);
 
   if (!item) {
     return (
@@ -279,6 +280,30 @@ export default function ItemDetailScreen() {
             {wearStats.wornToday ? '今天已穿 ✓ 点一下撤销' : '今天穿了'}
           </Text>
         </Pressable>
+
+        {item.category === '首饰' ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              router.push({ pathname: '/vault', params: { itemId: item.id } })
+            }
+            style={({ pressed }) => [
+              styles.vaultButton,
+              pressed ? styles.pressed : null,
+            ]}
+          >
+            <Ionicons
+              name="lock-closed-outline"
+              size={20}
+              color={colors.primary}
+            />
+            <Text style={styles.vaultButtonText}>
+              首饰保险箱 ·{' '}
+              {documents.filter((doc) => doc.itemId === item.id).length}{' '}
+              份凭证（查看需解锁）
+            </Text>
+          </Pressable>
+        ) : null}
 
         <View style={styles.fieldCard}>
           {fields
@@ -442,6 +467,17 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   wearButtonDone: { backgroundColor: colors.primary },
+  vaultButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colors.primarySofter,
+    borderRadius: radius.input,
+    minHeight: 50,
+    marginTop: 12,
+  },
+  vaultButtonText: { fontSize: 14, fontWeight: '600', color: colors.primaryDeep },
   wearButtonText: { fontSize: 16, fontWeight: '700', color: colors.primaryDeep },
   wearButtonTextDone: { color: '#FFFFFF' },
   fieldCard: {

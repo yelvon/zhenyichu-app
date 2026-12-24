@@ -83,6 +83,28 @@ export const ALL_STATUSES: ItemStatus[] = ['在家', '换季收纳', '送洗中'
 /** 需要「取回」的状态：可填预计取回日并本地提醒 */
 export const RETURN_STATUSES: ItemStatus[] = ['送洗中', '维修中', '借出'];
 
+/** 首饰凭证类型 */
+export type DocumentKind = '证书' | '发票' | '其他';
+
+export const DOCUMENT_KINDS: DocumentKind[] = ['证书', '发票', '其他'];
+
+/**
+ * 首饰凭证（证书/发票照片），挂在具体首饰单品下，一件一份。
+ * 照片复制进 App 沙盒，库里只存相对路径；保险箱 PIN 只防随手翻看，
+ * 照片文件本身不加密。
+ */
+export interface ItemDocument {
+  id: string;
+  itemId: string;
+  kind: DocumentKind;
+  /** 照片相对路径（相对 App documentDirectory） */
+  photoPath: string;
+  /** 展示用绝对 URI，不入库 */
+  imageUri?: string;
+  note?: string;
+  createdAt: number;
+}
+
 /**
  * 穿着记录一条：某件单品在某天穿过。
  * 整套 Look 记录时每件单品各一条、共用 outfitId。
