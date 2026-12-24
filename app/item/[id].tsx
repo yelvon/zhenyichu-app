@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import {
   Alert,
   Pressable,
@@ -24,10 +24,13 @@ import {
 } from '../../src/data/demoItems';
 import { daysUntilISO, isValidISODate } from '../../src/lib/dates';
 import { getWearStats } from '../../src/lib/wear';
-import { colors, radius, softShadow, spacing } from '../../src/theme';
+import { radius, makeSoftShadow, spacing, type ThemeColors } from '../../src/theme';
+import { useTheme } from '../../src/context/ThemeContext';
 
 /** 单品详情：大图、全部字段、状态切换、编辑入口、删除（二次确认） */
 export default function ItemDetailScreen() {
+  const colors = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -399,7 +402,8 @@ export default function ItemDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',
@@ -428,7 +432,7 @@ const styles = StyleSheet.create({
     height: 340,
     borderRadius: radius.card,
     marginTop: 8,
-    ...softShadow,
+    ...makeSoftShadow(colors),
   },
   heroPlaceholder: { alignItems: 'center', justifyContent: 'center' },
   heroPlaceholderText: {

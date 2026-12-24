@@ -17,13 +17,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWardrobe } from '../../src/context/WardrobeContext';
 import type { Outfit, WardrobeItem } from '../../src/data/demoItems';
 import { isOutfitWornToday } from '../../src/lib/wear';
-import { colors, radius, softShadow, spacing } from '../../src/theme';
+import { radius, makeSoftShadow, spacing, type ThemeColors } from '../../src/theme';
+import { useTheme } from '../../src/context/ThemeContext';
 
 /**
  * 穿搭页：已保存组合（Look）列表 + 新建组合（多选单品组一套、起名保存）。
  * 数据存本机 SQLite，不联网。
  */
 export default function OutfitsScreen() {
+  const colors = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { items, outfits, wearLog, addOutfit, deleteOutfit, toggleOutfitWearToday } =
@@ -147,7 +150,7 @@ export default function OutfitsScreen() {
         </View>
       );
     },
-    [itemById, confirmDelete, wearLog, toggleOutfitWearToday],
+    [itemById, confirmDelete, wearLog, toggleOutfitWearToday, styles, colors],
   );
 
   const keyExtractor = useCallback((outfit: Outfit) => outfit.id, []);
@@ -272,7 +275,8 @@ export default function OutfitsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   listContent: {
     paddingHorizontal: spacing.screenHorizontal,
@@ -304,7 +308,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.input,
     minHeight: 50,
     marginTop: 18,
-    ...softShadow,
+    ...makeSoftShadow(colors),
   },
   newButtonText: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
   pressed: { opacity: 0.8 },
@@ -376,7 +380,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     padding: 16,
     marginBottom: 12,
-    ...softShadow,
+    ...makeSoftShadow(colors),
   },
   outfitHeader: {
     flexDirection: 'row',

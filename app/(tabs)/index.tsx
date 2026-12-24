@@ -16,7 +16,8 @@ import {
   type WardrobeItem,
 } from '../../src/data/demoItems';
 import { daysUntilISO } from '../../src/lib/dates';
-import { colors, radius, softShadow, spacing } from '../../src/theme';
+import { radius, makeSoftShadow, spacing, type ThemeColors } from '../../src/theme';
+import { useTheme } from '../../src/context/ThemeContext';
 
 const CATEGORY_ICONS: Record<Category, React.ComponentProps<typeof Ionicons>['name']> = {
   服装: 'shirt-outline',
@@ -33,6 +34,8 @@ const CATEGORY_UNITS: Record<Category, string> = {
 };
 
 export default function HomeScreen() {
+  const colors = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { items, outfits } = useWardrobe();
@@ -246,7 +249,8 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   listContent: { paddingHorizontal: spacing.screenHorizontal, paddingBottom: 24 },
   greeting: {
@@ -275,7 +279,7 @@ const styles = StyleSheet.create({
     padding: 18,
     marginTop: 18,
     minHeight: 170,
-    ...softShadow,
+    ...makeSoftShadow(colors),
   },
   heroTopRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   heroTitle: { fontSize: 20, fontWeight: '700', color: colors.text },

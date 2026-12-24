@@ -8,7 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useWardrobe } from '../src/context/WardrobeContext';
 import type { WardrobeItem } from '../src/data/demoItems';
-import { colors, radius, softShadow, spacing } from '../src/theme';
+import { radius, makeSoftShadow, spacing, type ThemeColors } from '../src/theme';
+import { useTheme } from '../src/context/ThemeContext';
 
 const NO_BOX = '未填箱号';
 
@@ -17,6 +18,8 @@ const NO_BOX = '未填箱号';
  * 点单品进详情。找东西时先查箱号，不用一个个箱子翻。
  */
 export default function BoxesScreen() {
+  const colors = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { items } = useWardrobe();
@@ -175,7 +178,8 @@ export default function BoxesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',
@@ -212,7 +216,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     padding: 16,
     marginTop: 14,
-    ...softShadow,
+    ...makeSoftShadow(colors),
   },
   boxHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   boxIcon: {

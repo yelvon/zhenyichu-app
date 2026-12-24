@@ -1,7 +1,9 @@
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { addDaysISO, todayLocalISO } from '../lib/dates';
-import { colors, radius } from '../theme';
+import { radius, type ThemeColors } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface ExpectedReturnFieldProps {
   /** YYYY-MM-DD，空字符串表示未填 */
@@ -16,6 +18,8 @@ const QUICK_DAYS = [3, 7, 14];
  * 快捷选项从今天起算，也可以手填 YYYY-MM-DD；填了会排本地提醒。
  */
 export function ExpectedReturnField({ value, onChange }: ExpectedReturnFieldProps) {
+  const colors = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const today = todayLocalISO();
   return (
     <View>
@@ -70,7 +74,8 @@ export function ExpectedReturnField({ value, onChange }: ExpectedReturnFieldProp
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   label: {
     fontSize: 15,
     fontWeight: '600',

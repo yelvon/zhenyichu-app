@@ -1,7 +1,8 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { colors, radius } from '../theme';
+import { radius, type ThemeColors } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface ChipProps {
   label: string;
@@ -18,6 +19,8 @@ export const Chip = memo(function Chip({
   onPress,
   variant = 'solid',
 }: ChipProps) {
+  const colors = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <Pressable
       accessibilityRole="button"
@@ -50,7 +53,8 @@ export const Chip = memo(function Chip({
   );
 });
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   base: {
     minHeight: 44,
     paddingHorizontal: 18,
@@ -62,7 +66,7 @@ const styles = StyleSheet.create({
   solidBase: {
     backgroundColor: colors.background,
     borderWidth: 1,
-    borderColor: '#E9DFE2',
+    borderColor: colors.borderSoft,
   },
   softBase: {
     backgroundColor: colors.chipBackground,

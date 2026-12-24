@@ -1,8 +1,10 @@
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { colors } from '../../src/theme';
+import { type ThemeColors } from '../../src/theme';
+import { useTheme } from '../../src/context/ThemeContext';
 
 /**
  * expo-router 58 的 tabBar props 形状（公开入口未导出该类型，这里声明最小子集）：
@@ -31,6 +33,8 @@ const TAB_META: Record<string, { label: string; icon: IoniconName }> = {
  * 图标+文字一起变白），未选中为灰粉。底部 padding 用导航传入的安全区 inset。
  */
 function PinkTabBar({ state, navigateToTab, insets }: PinkTabBarProps) {
+  const colors = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       {state.routes.map((route, index) => {
@@ -82,7 +86,8 @@ export default function TabsLayout() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   bar: {
     flexDirection: 'row',
     backgroundColor: colors.background,

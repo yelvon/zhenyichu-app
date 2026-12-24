@@ -26,7 +26,8 @@ import {
   type Season,
   type WardrobeItem,
 } from '../src/data/demoItems';
-import { colors, radius, spacing } from '../src/theme';
+import { radius, spacing, type ThemeColors } from '../src/theme';
+import { useTheme } from '../src/context/ThemeContext';
 
 const MAX_PHOTOS = 100;
 
@@ -44,6 +45,8 @@ function currentSeason(): Season {
  * 照片只复制进本机沙盒，不联网。
  */
 export default function BatchAddScreen() {
+  const colors = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { addItemsBatch } = useWardrobe();
@@ -317,7 +320,8 @@ export default function BatchAddScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',

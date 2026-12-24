@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- 珍衣橱图标方案 C：衣橱双开门 + 珍珠门把手，莓果粉底 -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E75480"/>
+      <stop offset="1" stop-color="#C2255C"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
+  <!-- 衣橱外框 -->
+  <rect x="272" y="212" width="480" height="600" rx="36"
+        fill="none" stroke="#FFFFFF" stroke-width="42"/>
+  <!-- 双开门中缝 -->
+  <path d="M512 212 V812" stroke="#FFFFFF" stroke-width="30"/>
+  <!-- 门内挂着的衣服剪影（左右各一件） -->
+  <path d="M392 330 L330 420 L366 452 L366 640 L418 640 L418 452 L454 420 Z"
+        fill="#FFFFFF" opacity="0.9"/>
+  <path d="M632 330 L570 420 L606 452 L606 640 L658 640 L658 452 L694 420 Z"
+        fill="#FFFFFF" opacity="0.9"/>
+  <!-- 珍珠门把手 -->
+  <circle cx="462" cy="580" r="34" fill="#FFFFFF"/>
+  <circle cx="562" cy="580" r="34" fill="#FFFFFF"/>
+  <circle cx="450" cy="566" r="10" fill="#FCE7EE"/>
+  <circle cx="550" cy="566" r="10" fill="#FCE7EE"/>
+</svg>

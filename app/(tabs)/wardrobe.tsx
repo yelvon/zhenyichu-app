@@ -25,13 +25,16 @@ import {
   type Season,
   type WardrobeItem,
 } from '../../src/data/demoItems';
-import { colors, radius, softShadow, spacing } from '../../src/theme';
+import { radius, makeSoftShadow, spacing, type ThemeColors } from '../../src/theme';
+import { useTheme } from '../../src/context/ThemeContext';
 
 const ALL = '全部';
 type CategoryFilter = typeof ALL | Category;
 type BatchPanel = 'status' | 'seasons' | 'box' | null;
 
 export default function WardrobeScreen() {
+  const colors = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { items, batchUpdateItems } = useWardrobe();
@@ -533,7 +536,8 @@ export default function WardrobeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   // 底部留足 padding：FAB/批量栏悬浮在底部，最后一行卡片文字不能被遮挡
   listContent: {
@@ -634,7 +638,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.borderSoft,
     paddingHorizontal: spacing.screenHorizontal,
     paddingTop: 12,
-    ...softShadow,
+    ...makeSoftShadow(colors),
   },
   batchPanel: { marginBottom: 12 },
   batchPanelTitle: { fontSize: 15, fontWeight: '700', color: colors.text },

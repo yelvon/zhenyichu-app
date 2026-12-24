@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -6,10 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ItemForm, type ItemFormSubmit } from '../../../src/components/ItemForm';
 import { useWardrobe } from '../../../src/context/WardrobeContext';
-import { colors } from '../../../src/theme';
+import { type ThemeColors } from '../../../src/theme';
+import { useTheme } from '../../../src/context/ThemeContext';
 
 /** 编辑单品：复用添加页表单，保存后回详情页 */
 export default function EditItemScreen() {
+  const colors = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -50,7 +53,8 @@ export default function EditItemScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',

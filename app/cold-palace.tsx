@@ -10,7 +10,8 @@ import { Chip } from '../src/components/Chip';
 import { useWardrobe } from '../src/context/WardrobeContext';
 import type { WardrobeItem } from '../src/data/demoItems';
 import { getIdleInfo, type IdleInfo } from '../src/lib/wear';
-import { colors, radius, softShadow, spacing } from '../src/theme';
+import { radius, makeSoftShadow, spacing, type ThemeColors } from '../src/theme';
+import { useTheme } from '../src/context/ThemeContext';
 
 const THRESHOLDS = [90, 180] as const;
 
@@ -20,6 +21,8 @@ const THRESHOLDS = [90, 180] as const;
  * 只读 wear_log 实时算，不存冗余数据。
  */
 export default function ColdPalaceScreen() {
+  const colors = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { items, wearLog, toggleWearToday } = useWardrobe();
@@ -194,7 +197,8 @@ export default function ColdPalaceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',
@@ -243,7 +247,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     padding: 16,
     marginTop: 12,
-    ...softShadow,
+    ...makeSoftShadow(colors),
   },
   cardMain: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   thumb: { width: 56, height: 68, borderRadius: 12 },

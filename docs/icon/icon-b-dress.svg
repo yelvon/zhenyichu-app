@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- 珍衣橱图标方案 B：连衣裙，浅粉底 + 莓果粉裙身 -->
+  <defs>
+    <linearGradient id="dress" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F0779B"/>
+      <stop offset="1" stop-color="#D6336C"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="#FCE7EE"/>
+  <!-- 裙身：收腰 + A 字裙摆 -->
+  <path d="M430 238 Q512 300 594 238 L628 430 Q700 600 752 756
+           Q512 820 272 756 Q324 600 396 430 Z"
+        fill="url(#dress)"/>
+  <!-- 腰带 -->
+  <path d="M398 452 Q512 486 626 452 L634 506 Q512 542 390 506 Z"
+        fill="#FFFFFF" opacity="0.92"/>
+  <!-- 珍珠扣 -->
+  <circle cx="512" cy="492" r="30" fill="#FFFFFF"/>
+  <circle cx="500" cy="480" r="9" fill="#FCE7EE"/>
+</svg>

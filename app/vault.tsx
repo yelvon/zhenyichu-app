@@ -24,7 +24,8 @@ import {
   type ItemDocument,
 } from '../src/data/demoItems';
 import { isValidPin } from '../src/lib/vault';
-import { colors, radius, spacing } from '../src/theme';
+import { radius, spacing, type ThemeColors } from '../src/theme';
+import { useTheme } from '../src/context/ThemeContext';
 
 const LOCK_NOTE =
   '这把锁防的是随手翻看，凭证照片本身未加密，和单品照片一样只存在这台手机里。';
@@ -34,6 +35,8 @@ const LOCK_NOTE =
  * 离开本页或 App 切后台自动上锁；详情页只显示件数，查看要过锁。
  */
 export default function VaultScreen() {
+  const colors = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const {
     items,
     documents,
@@ -543,7 +546,8 @@ export default function VaultScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',

@@ -29,7 +29,8 @@ import {
   type WardrobeItem,
 } from '../data/demoItems';
 import { isValidISODate } from '../lib/dates';
-import { colors, radius } from '../theme';
+import { radius, type ThemeColors } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 export interface ItemFormSubmit {
   draft: WardrobeItem;
@@ -50,6 +51,8 @@ interface ItemFormProps {
  * 相机/相册权限只在用户点拍照/选图时申请。
  */
 export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
+  const colors = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
 
   const [pickedUri, setPickedUri] = useState<string | undefined>(undefined);
@@ -400,7 +403,8 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   content: { paddingHorizontal: 20 },
   incompleteBanner: {
     flexDirection: 'row',
@@ -464,7 +468,7 @@ const styles = StyleSheet.create({
     height: 34,
     borderRadius: 17,
     borderWidth: 1,
-    borderColor: '#E9DFE2',
+    borderColor: colors.borderSoft,
   },
   colorDotSelected: {
     borderColor: colors.primary,

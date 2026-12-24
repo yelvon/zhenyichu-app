@@ -1,10 +1,11 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { colors, radius, softShadow } from '../theme';
+import { radius, makeSoftShadow, type ThemeColors } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 /**
  * 瀑布流单品卡。按列表性能规则：只接收原始类型 props（字符串/数字），
@@ -46,6 +47,8 @@ export const ItemCard = memo(function ItemCard({
   tileHeight,
   imageUri,
 }: ItemCardProps) {
+  const colors = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <Pressable
       accessibilityRole="button"
@@ -108,13 +111,14 @@ export const ItemCard = memo(function ItemCard({
   );
 });
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.card,
     overflow: 'hidden',
     marginBottom: 12,
-    ...softShadow,
+    ...makeSoftShadow(colors),
   },
   cardSelected: { borderWidth: 2, borderColor: colors.primary },
   selectBadge: {

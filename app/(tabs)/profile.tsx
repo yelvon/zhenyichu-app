@@ -14,7 +14,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWardrobe } from '../../src/context/WardrobeContext';
 import { CATEGORIES } from '../../src/data/demoItems';
 import { exportBackup, pickBackupFile } from '../../src/lib/backup';
-import { colors, radius, softShadow, spacing } from '../../src/theme';
+import {
+  THEMES,
+  radius,
+  makeSoftShadow,
+  spacing,
+  type ThemeColors,
+} from '../../src/theme';
+import { useTheme, useThemeSelection } from '../../src/context/ThemeContext';
 
 /**
  * 我的页：真实统计 + 本地备份导出/导入 + 清空演示 + 隐私说明。
@@ -22,6 +29,9 @@ import { colors, radius, softShadow, spacing } from '../../src/theme';
  * 无任何云端环节。
  */
 export default function ProfileScreen() {
+  const colors = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { themeId, setThemeId } = useThemeSelection();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const {
@@ -254,6 +264,42 @@ export default function ProfileScreen() {
           </View>
         </Pressable>
 
+        <Text style={styles.sectionTitle}>主题换肤</Text>
+        <View style={styles.themeRow}>
+          {THEMES.map((theme) => {
+            const selected = theme.id === themeId;
+            return (
+              <Pressable
+                key={theme.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`主题${theme.label}`}
+                onPress={() => setThemeId(theme.id)}
+                style={({ pressed }) => [
+                  styles.themeOption,
+                  selected ? styles.themeOptionSelected : null,
+                  pressed ? styles.pressed : null,
+                ]}
+              >
+                <View
+                  style={[
+                    styles.themeSwatch,
+                    { backgroundColor: theme.colors.primary },
+                  ]}
+                />
+                <Text style={styles.themeLabel}>{theme.label}</Text>
+                {selected ? (
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={16}
+                    color={colors.primary}
+                  />
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+
         <Text style={styles.sectionTitle}>本地备份</Text>
         <Pressable
           accessibilityRole="button"
@@ -309,7 +355,8 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { paddingHorizontal: spacing.screenHorizontal },
   title: { fontSize: 26, fontWeight: '700', color: colors.text, marginTop: 12 },
@@ -319,7 +366,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     paddingVertical: 20,
     marginTop: 18,
-    ...softShadow,
+    ...makeSoftShadow(colors),
   },
   stat: { flex: 1, alignItems: 'center', gap: 4 },
   statValue: { fontSize: 22, fontWeight: '700', color: colors.primaryDeep },
@@ -346,6 +393,21 @@ const styles = StyleSheet.create({
     marginTop: spacing.sectionGap,
     marginBottom: 12,
   },
+  themeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  themeOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    borderRadius: radius.chip,
+    paddingHorizontal: 14,
+    minHeight: 44,
+  },
+  themeOptionSelected: { borderColor: colors.primary, backgroundColor: colors.primarySofter },
+  themeSwatch: { width: 18, height: 18, borderRadius: 9 },
+  themeLabel: { fontSize: 14, color: colors.text },
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -10,7 +10,8 @@ import { useWardrobe } from '../src/context/WardrobeContext';
 import type { WardrobeItem } from '../src/data/demoItems';
 import { todayLocalISO } from '../src/lib/dates';
 import { groupWearLogByDate } from '../src/lib/wear';
-import { colors, radius, softShadow, spacing } from '../src/theme';
+import { radius, makeSoftShadow, spacing, type ThemeColors } from '../src/theme';
+import { useTheme } from '../src/context/ThemeContext';
 
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
 
@@ -27,6 +28,8 @@ function isoOf(year: number, month: number, day: number): string {
  * 可以给过去日期补记/撤销穿着记录。数据全来自 wear_log。
  */
 export default function CalendarScreen() {
+  const colors = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { items, outfits, wearLog, toggleWearOnDate } = useWardrobe();
@@ -395,7 +398,8 @@ export default function CalendarScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',
@@ -499,7 +503,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     padding: 14,
     marginBottom: 10,
-    ...softShadow,
+    ...makeSoftShadow(colors),
   },
   dayRowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   thumb: { width: 48, height: 58, borderRadius: 10 },
