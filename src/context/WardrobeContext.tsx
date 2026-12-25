@@ -11,7 +11,10 @@ import {
 } from 'react';
 
 import {
+  CATEGORIES,
   RETURN_STATUSES,
+  SUBCATEGORIES,
+  type CustomCategory,
   type DocumentKind,
   type ItemDocument,
   type ItemStatus,
@@ -27,10 +30,12 @@ import {
   deleteOutfitRow,
   deleteWearLogForItemDate,
   deleteWearLogForOutfitDate,
+  insertCustomCategory,
   insertDocument,
   insertItem,
   insertOutfit,
   insertWearLogEntries,
+  loadCustomCategories,
   loadDocuments,
   loadItems,
   loadOutfits,
@@ -78,6 +83,18 @@ export interface BatchItemPatch {
 
 interface WardrobeContextValue {
   items: WardrobeItem[];
+  /** 全部一级类目：内置四类 + 自定义 + 单品里出现过的 */
+  categories: string[];
+  /** 某一级类目下的二级类目：预设 + 自定义 + 单品里出现过的 */
+  subcategoriesOf: (category: string) => string[];
+  customCategories: CustomCategory[];
+  /** 手动添加一级类目，成功返回类目名，已存在/不合法返回 null */
+  addCategory: (name: string) => Promise<string | null>;
+  /** 手动添加二级类目，成功返回类目名，已存在/不合法返回 null */
+  addSubcategory: (
+    category: string,
+    name: string,
+  ) => Promise<string | null>;
   outfits: Outfit[];
   wearLog: WearLogEntry[];
   documents: ItemDocument[];
@@ -174,22 +191,32 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   const [outfits, setOutfits] = useState<Outfit[]>([]);
   const [wearLog, setWearLog] = useState<WearLogEntry[]>([]);
   const [documents, setDocuments] = useState<ItemDocument[]>([]);
+  const [customCategories, setCustomCategories] = useState<CustomCategory[]>(
+    [],
+  );
   const [vaultUnlocked, setVaultUnlocked] = useState(false);
   const [vaultHasPin, setVaultHasPin] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const reload = useCallback(async () => {
-    const [loadedItems, loadedOutfits, loadedWearLog, loadedDocuments] =
-      await Promise.all([
-        loadItems(),
-        loadOutfits(),
-        loadWearLog(),
-        loadDocuments(),
-      ]);
+    const [
+      loadedItems,
+      loadedOutfits,
+      loadedWearLog,
+      loadedDocuments,
+      loadedCustomCategories,
+    ] = await Promise.all([
+      loadItems(),
+      loadOutfits(),
+      loadWearLog(),
+      loadDocuments(),
+      loadCustomCategories(),
+    ]);
     setItems(loadedItems);
     setOutfits(loadedOutfits);
     setWearLog(loadedWearLog);
     setDocuments(loadedDocuments);
+    setCustomCategories(loadedCustomCategories);
     setVaultHasPin(await hasVaultPin());
     return loadedItems;
   }, []);
@@ -301,6 +328,71 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       setDocuments((prev) => prev.filter((doc) => doc.id !== id));
     },
     [documents],
+  );
+
+  const categories = useMemo<string[]>(() => {
+    const names = [...CATEGORIES];
+    for (const entry of customCategories) {
+      if (!entry.parent && !names.includes(entry.name)) names.push(entry.name);
+    }
+    for (const item of items) {
+      if (!names.includes(item.category)) names.push(item.category);
+    }
+    return names;
+  }, [customCategories, items]);
+
+  const subcategoriesOf = useCallback(
+    (category: string): string[] => {
+      const names = [...(SUBCATEGORIES[category] ?? [])];
+      for (const entry of customCategories) {
+        if (entry.parent === category && !names.includes(entry.name)) {
+          names.push(entry.name);
+        }
+      }
+      for (const item of items) {
+        if (
+          item.category === category &&
+          item.subcategory &&
+          !names.includes(item.subcategory)
+        ) {
+          names.push(item.subcategory);
+        }
+      }
+      return names;
+    },
+    [customCategories, items],
+  );
+
+  const addCustomCategory = useCallback(
+    async (parent: string, rawName: string): Promise<string | null> => {
+      const name = rawName.trim();
+      if (!name || name.length > 12 || name === '全部') return null;
+      const exists = parent
+        ? subcategoriesOf(parent).includes(name)
+        : categories.includes(name);
+      if (exists) return null;
+      const entry: CustomCategory = {
+        id: `cat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        parent,
+        name,
+        createdAt: Date.now(),
+      };
+      const inserted = await insertCustomCategory(entry);
+      if (!inserted) return null;
+      setCustomCategories((prev) => [...prev, entry]);
+      return name;
+    },
+    [categories, subcategoriesOf],
+  );
+
+  const addCategory = useCallback(
+    (name: string) => addCustomCategory('', name),
+    [addCustomCategory],
+  );
+
+  const addSubcategory = useCallback(
+    (category: string, name: string) => addCustomCategory(category, name),
+    [addCustomCategory],
   );
 
   const addItem = useCallback(
@@ -681,6 +773,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
           backup.outfits,
           backupWearLog,
           restoredDocs,
+          backup.customCategories ?? [],
         );
         const loaded = await reload();
         for (const item of loaded) {
@@ -711,6 +804,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         backup.outfits,
         backupWearLog,
         restoredDocs,
+        backup.customCategories ?? [],
       );
       // 已存在/无照片被跳过的凭证也计入跳过数
       result.skippedDocuments +=
@@ -727,6 +821,11 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   const value = useMemo<WardrobeContextValue>(
     () => ({
       items,
+      categories,
+      subcategoriesOf,
+      customCategories,
+      addCategory,
+      addSubcategory,
       outfits,
       wearLog,
       documents,
@@ -758,6 +857,11 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     }),
     [
       items,
+      categories,
+      subcategoriesOf,
+      customCategories,
+      addCategory,
+      addSubcategory,
       outfits,
       wearLog,
       documents,

@@ -20,8 +20,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 
 import {
-  CATEGORIES,
   DOCUMENT_KINDS,
+  type CustomCategory,
   type ItemDocument,
   type Outfit,
   type WardrobeItem,
@@ -56,6 +56,8 @@ export interface BackupFile {
   wearLog?: WearLogEntry[];
   /** 首饰凭证（旧备份可能没有；合并导入按 id 去重，孤儿跳过计数） */
   documents?: BackupDocument[];
+  /** 用户手动添加的分类（旧备份可能没有，导入时按空处理） */
+  customCategories?: CustomCategory[];
 }
 
 /** 组装备份内容（照片读为 base64 内嵌） */
@@ -64,6 +66,7 @@ export async function buildBackup(
   outfits: Outfit[],
   wearLog: WearLogEntry[] = [],
   documents: ItemDocument[] = [],
+  customCategories: CustomCategory[] = [],
 ): Promise<BackupFile> {
   const backupItems: BackupItem[] = [];
   for (const item of items) {
@@ -92,6 +95,7 @@ export async function buildBackup(
     outfits,
     wearLog,
     documents: backupDocuments,
+    customCategories,
   };
 }
 
@@ -101,8 +105,15 @@ export async function exportBackup(
   outfits: Outfit[],
   wearLog: WearLogEntry[] = [],
   documents: ItemDocument[] = [],
+  customCategories: CustomCategory[] = [],
 ): Promise<void> {
-  const backup = await buildBackup(items, outfits, wearLog, documents);
+  const backup = await buildBackup(
+    items,
+    outfits,
+    wearLog,
+    documents,
+    customCategories,
+  );
   const stamp = backup.exportedAt.slice(0, 10).replace(/-/g, '');
   const uri = `${FileSystem.cacheDirectory}zhenyichu-backup-${stamp}.json`;
   await FileSystem.writeAsStringAsync(uri, JSON.stringify(backup), {
@@ -143,7 +154,7 @@ export function parseBackup(text: string): BackupFile {
       typeof item.id !== 'string' ||
       typeof item.name !== 'string' ||
       typeof item.category !== 'string' ||
-      !(CATEGORIES as string[]).includes(item.category) ||
+      !item.category.trim() ||
       typeof item.subcategory !== 'string' ||
       (item.statusSince !== undefined &&
         (typeof item.statusSince !== 'string' ||
@@ -205,6 +216,24 @@ export function parseBackup(text: string): BackupFile {
         (doc.photoExt !== undefined && typeof doc.photoExt !== 'string')
       ) {
         throw new Error('备份里有首饰凭证数据不完整，已停止导入。');
+      }
+    }
+  }
+  if (raw.customCategories !== undefined) {
+    if (!Array.isArray(raw.customCategories)) {
+      throw new Error('备份里有自定义分类数据不完整，已停止导入。');
+    }
+    for (const entry of raw.customCategories as unknown[]) {
+      if (
+        !isRecord(entry) ||
+        typeof entry.id !== 'string' ||
+        typeof entry.parent !== 'string' ||
+        typeof entry.name !== 'string' ||
+        !entry.name.trim() ||
+        typeof entry.createdAt !== 'number' ||
+        !Number.isFinite(entry.createdAt)
+      ) {
+        throw new Error('备份里有自定义分类数据不完整，已停止导入。');
       }
     }
   }

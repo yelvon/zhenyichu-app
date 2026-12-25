@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -12,15 +13,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AddCategory } from '../../src/components/AddCategory';
 import { Chip } from '../../src/components/Chip';
 import { ItemCard } from '../../src/components/ItemCard';
 import { useWardrobe } from '../../src/context/WardrobeContext';
 import {
   ALL_SEASONS,
   ALL_STATUSES,
-  CATEGORIES,
-  SUBCATEGORIES,
-  type Category,
   type ItemStatus,
   type Season,
   type WardrobeItem,
@@ -29,7 +28,7 @@ import { radius, makeSoftShadow, spacing, type ThemeColors } from '../../src/the
 import { useTheme } from '../../src/context/ThemeContext';
 
 const ALL = '全部';
-type CategoryFilter = typeof ALL | Category;
+type CategoryFilter = string;
 type BatchPanel = 'status' | 'seasons' | 'box' | null;
 
 export default function WardrobeScreen() {
@@ -37,7 +36,14 @@ export default function WardrobeScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { items, batchUpdateItems } = useWardrobe();
+  const {
+    items,
+    batchUpdateItems,
+    categories,
+    subcategoriesOf,
+    addCategory,
+    addSubcategory,
+  } = useWardrobe();
   const params = useLocalSearchParams<{ category?: string }>();
 
   const [category, setCategory] = useState<CategoryFilter>(ALL);
@@ -55,19 +61,21 @@ export default function WardrobeScreen() {
 
   // 从首页类目块跳进来时应用类目参数
   useEffect(() => {
-    if (params.category && (CATEGORIES as string[]).includes(params.category)) {
-      setCategory(params.category as Category);
+    if (params.category && categories.includes(params.category)) {
+      setCategory(params.category);
       setSubcategory(ALL);
     }
-  }, [params.category]);
+  }, [params.category, categories]);
 
   const subcategoryOptions = useMemo<string[]>(() => {
     if (category === ALL) {
       // 全部时展示所有二级类目（选了仍然精确按 subcategory 过滤）
-      return Array.from(new Set(Object.values(SUBCATEGORIES).flat()));
+      return Array.from(
+        new Set(categories.flatMap((entry) => subcategoriesOf(entry))),
+      );
     }
-    return SUBCATEGORIES[category];
-  }, [category]);
+    return subcategoriesOf(category);
+  }, [category, categories, subcategoriesOf]);
 
   /** 精确筛选：一级类目、二级类目、关键词全部是精确/包含的确定性匹配 */
   const filtered = useMemo(() => {
@@ -76,7 +84,19 @@ export default function WardrobeScreen() {
       if (onlyIncomplete && !item.incomplete) return false;
       if (category !== ALL && item.category !== category) return false;
       if (subcategory !== ALL && item.subcategory !== subcategory) return false;
-      if (q && !item.name.includes(q) && !item.subcategory.includes(q)) return false;
+      if (
+        q &&
+        ![
+          item.name,
+          item.category,
+          item.subcategory,
+          item.colorName,
+          item.brand ?? '',
+          item.note ?? '',
+        ].some((field) => field.includes(q))
+      ) {
+        return false;
+      }
       return true;
     });
   }, [items, category, subcategory, query, onlyIncomplete]);
@@ -94,8 +114,15 @@ export default function WardrobeScreen() {
   }, [onlyIncomplete, incompleteCount]);
 
   const onSelectCategory = useCallback((label: string) => {
-    setCategory(label as CategoryFilter);
+    setCategory(label);
     setSubcategory(ALL);
+  }, []);
+
+  const clearFilters = useCallback(() => {
+    setCategory(ALL);
+    setSubcategory(ALL);
+    setQuery('');
+    setOnlyIncomplete(false);
   }, []);
 
   const onSelectSubcategory = useCallback((label: string) => {
@@ -302,7 +329,7 @@ export default function WardrobeScreen() {
       </View>
 
       <View style={styles.chipRow}>
-        {[ALL, ...CATEGORIES].map((label) => (
+        {[ALL, ...categories].map((label) => (
           <Chip
             key={label}
             label={label}
@@ -311,6 +338,14 @@ export default function WardrobeScreen() {
             variant="solid"
           />
         ))}
+        <AddCategory
+          placeholder="新类目名，如：配饰"
+          onAdd={addCategory}
+          onAdded={(name) => {
+            setCategory(name);
+            setSubcategory(ALL);
+          }}
+        />
       </View>
 
       <View style={styles.chipRow}>
@@ -323,6 +358,13 @@ export default function WardrobeScreen() {
             variant="soft"
           />
         ))}
+        {category !== ALL ? (
+          <AddCategory
+            placeholder={`在「${category}」下加二级，如：帽子`}
+            onAdd={(name) => addSubcategory(category, name)}
+            onAdded={setSubcategory}
+          />
+        ) : null}
       </View>
 
       {incompleteCount > 0 || onlyIncomplete ? (
@@ -340,27 +382,71 @@ export default function WardrobeScreen() {
     </View>
   );
 
+  const isEmpty = filtered.length === 0;
+  const hasFilters =
+    category !== ALL || subcategory !== ALL || query.trim() !== '' || onlyIncomplete;
+
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <FlashList
-        data={filtered}
-        renderItem={renderItem}
-        keyExtractor={keyExtractor}
-        extraData={`${selectMode}-${selectedIds.join(',')}`}
-        numColumns={2}
-        masonry
-        ListHeaderComponent={header}
-        ListEmptyComponent={
+      {isEmpty ? (
+        // 空衣橱/筛选无结果时独立渲染页头+空状态，不依赖 FlashList
+        // masonry 的空组件（清空演示数据后衣橱 tab 空白就是栽在这里）
+        <ScrollView style={styles.emptyScreen} contentContainerStyle={styles.emptyContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          {header}
           <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>这里还空空的</Text>
-            <Text style={styles.emptyText}>
-              没有符合条件的单品，换个筛选试试，或者去添加一件新的吧。
+            <Ionicons
+              name="shirt-outline"
+              size={44}
+              color={colors.primary}
+            />
+            <Text style={styles.emptyTitle}>
+              {items.length === 0
+                ? '衣橱还是空的，把第一件放进来吧'
+                : '没有符合条件的单品'}
             </Text>
+            <Text style={styles.emptyText}>
+              {items.length === 0
+                ? '可以一件件添加，也可以从相册批量导入一柜子照片。'
+                : '换个筛选试试，或者添加一件新的。'}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/add')}
+              style={styles.emptyPrimary}
+            >
+              <Text style={styles.emptyPrimaryText}>添加单品</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/batch-add')}
+              style={styles.emptySecondary}
+            >
+              <Text style={styles.emptySecondaryText}>批量导入照片</Text>
+            </Pressable>
+            {hasFilters && items.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={clearFilters}
+                style={styles.emptySecondary}
+              >
+                <Text style={styles.emptySecondaryText}>清除筛选</Text>
+              </Pressable>
+            ) : null}
           </View>
-        }
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-      />
+        </ScrollView>
+      ) : (
+        <FlashList
+          data={filtered}
+          renderItem={renderItem}
+          keyExtractor={keyExtractor}
+          extraData={`${selectMode}-${selectedIds.join(',')}`}
+          numColumns={2}
+          masonry
+          ListHeaderComponent={header}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+        />
+      )}
 
       {selectMode ? (
         <View
@@ -602,7 +688,37 @@ const makeStyles = (colors: ThemeColors) =>
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 14 },
   countText: { fontSize: 13, color: colors.textSecondary, marginVertical: 12 },
   cardWrap: { paddingHorizontal: 5 },
-  empty: { alignItems: 'center', paddingTop: 64, paddingHorizontal: 32 },
+  emptyScreen: { flex: 1 },
+  emptyContent: {
+    paddingHorizontal: spacing.screenHorizontal,
+    paddingBottom: 120,
+  },
+  empty: { alignItems: 'center', paddingTop: 48, paddingHorizontal: 32 },
+  emptyPrimary: {
+    marginTop: 24,
+    minHeight: 50,
+    paddingHorizontal: 36,
+    borderRadius: radius.input,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyPrimaryText: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
+  emptySecondary: {
+    marginTop: 12,
+    minHeight: 48,
+    paddingHorizontal: 32,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptySecondaryText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.primaryDeep,
+  },
   emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.text },
   emptyText: {
     fontSize: 14,

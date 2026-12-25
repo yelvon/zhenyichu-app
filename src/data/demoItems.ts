@@ -7,7 +7,8 @@
  * 组件里不要散落示例数据，统一从这里取。
  */
 
-export type Category = '服装' | '鞋子' | '包包' | '首饰';
+/** 一级类目：内置四类 + 用户手动添加的自定义类目（存本机 custom_categories 表） */
+export type Category = string;
 
 export type Season = '春' | '夏' | '秋' | '冬';
 
@@ -69,12 +70,23 @@ export interface Outfit {
 export const CATEGORIES: Category[] = ['服装', '鞋子', '包包', '首饰'];
 
 /** 二级类目按一级类目分组；筛选时必须精确匹配 subcategory */
-export const SUBCATEGORIES: Record<Category, string[]> = {
-  服装: ['大衣', '外套', '毛衣', '连衣裙', '上衣', '裤子', '裙子'],
-  鞋子: ['高跟鞋', '单鞋', '运动鞋', '靴子', '凉鞋'],
-  包包: ['手提包', '斜挎包', '托特包', '钱包'],
-  首饰: ['项链', '耳饰', '手链', '戒指'],
+export const SUBCATEGORIES: Record<string, string[]> = {
+  服装: ['大衣', '外套', '毛衣', '连衣裙', '上衣', '裤子', '裙子', '帽子', '围巾', '手套', '家居服', '礼服', '泳装', '内衣'],
+  鞋子: ['高跟鞋', '单鞋', '运动鞋', '靴子', '凉鞋', '拖鞋'],
+  包包: ['手提包', '斜挎包', '托特包', '钱包', '双肩包', '手拿包'],
+  首饰: ['项链', '耳饰', '手链', '戒指', '手镯', '胸针', '发饰'],
 };
+
+/**
+ * 用户手动添加的分类：parent 为空字符串 = 自定义一级类目；
+ * parent 为一级类目名 = 该类目下的自定义二级类目。只存本机。
+ */
+export interface CustomCategory {
+  id: string;
+  parent: string;
+  name: string;
+  createdAt: number;
+}
 
 export const ALL_SEASONS: Season[] = ['春', '夏', '秋', '冬'];
 
