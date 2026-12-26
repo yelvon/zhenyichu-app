@@ -14,15 +14,14 @@ import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AddCategory } from './AddCategory';
 import { Chip } from './Chip';
 import { ExpectedReturnField } from './ExpectedReturnField';
 import {
   ALL_SEASONS,
   ALL_STATUSES,
-  CATEGORIES,
   COLOR_OPTIONS,
   RETURN_STATUSES,
-  SUBCATEGORIES,
   type Category,
   type ItemStatus,
   type Season,
@@ -31,6 +30,7 @@ import {
 import { isValidISODate } from '../lib/dates';
 import { radius, type ThemeColors } from '../theme';
 import { useTheme } from '../context/ThemeContext';
+import { useWardrobe } from '../context/WardrobeContext';
 
 export interface ItemFormSubmit {
   draft: WardrobeItem;
@@ -54,6 +54,8 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
   const colors = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
+  const { categories, subcategoriesOf, addCategory, addSubcategory } =
+    useWardrobe();
 
   const [pickedUri, setPickedUri] = useState<string | undefined>(undefined);
   const [photoRemoved, setPhotoRemoved] = useState(false);
@@ -80,14 +82,19 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
   const [expectedReturn, setExpectedReturn] = useState(initial?.expectedReturn ?? '');
   const [saving, setSaving] = useState(false);
 
-  const subcategories = useMemo(() => SUBCATEGORIES[category], [category]);
+  const subcategories = useMemo(
+    () => subcategoriesOf(category),
+    [subcategoriesOf, category],
+  );
   const displayUri = pickedUri ?? (photoRemoved ? undefined : initial?.imageUri);
 
-  const onSelectCategory = useCallback((label: string) => {
-    const next = label as Category;
-    setCategory(next);
-    setSubcategory(SUBCATEGORIES[next][0]);
-  }, []);
+  const onSelectCategory = useCallback(
+    (label: string) => {
+      setCategory(label);
+      setSubcategory(subcategoriesOf(label)[0] ?? '');
+    },
+    [subcategoriesOf],
+  );
 
   const toggleSeason = useCallback((label: string) => {
     const season = label as Season;
@@ -142,6 +149,13 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
     const trimmed = name.trim();
     if (!trimmed) {
       Alert.alert('还差一个名字', '给这件单品起个名字吧，比如「驼色长款大衣」。');
+      return;
+    }
+    if (!subcategory) {
+      Alert.alert(
+        '还差二级类目',
+        '这个类目下还没有二级类目，点「添加分类」加一个吧，比如「帽子」。',
+      );
       return;
     }
     const trimmedReturn = expectedReturn.trim();
@@ -261,9 +275,17 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
 
       <Text style={styles.label}>类目</Text>
       <View style={styles.chipRow}>
-        {CATEGORIES.map((label) => (
+        {categories.map((label) => (
           <Chip key={label} label={label} selected={category === label} onPress={onSelectCategory} variant="solid" />
         ))}
+        <AddCategory
+          placeholder="新类目名，如：配饰"
+          onAdd={addCategory}
+          onAdded={(name) => {
+            setCategory(name);
+            setSubcategory('');
+          }}
+        />
       </View>
 
       <Text style={styles.label}>二级类目</Text>
@@ -271,6 +293,11 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
         {subcategories.map((label) => (
           <Chip key={label} label={label} selected={subcategory === label} onPress={setSubcategory} variant="soft" />
         ))}
+        <AddCategory
+          placeholder={`在「${category}」下加二级，如：帽子`}
+          onAdd={(name) => addSubcategory(category, name)}
+          onAdded={setSubcategory}
+        />
       </View>
 
       <Text style={styles.label}>颜色</Text>

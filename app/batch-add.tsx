@@ -15,13 +15,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AddCategory } from '../src/components/AddCategory';
 import { Chip } from '../src/components/Chip';
 import { useWardrobe } from '../src/context/WardrobeContext';
 import {
   ALL_SEASONS,
-  CATEGORIES,
   COLOR_OPTIONS,
-  SUBCATEGORIES,
   type Category,
   type Season,
   type WardrobeItem,
@@ -49,24 +48,28 @@ export default function BatchAddScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { addItemsBatch } = useWardrobe();
+  const { addItemsBatch, categories, subcategoriesOf, addCategory, addSubcategory } =
+    useWardrobe();
 
   const [category, setCategory] = useState<Category>('服装');
-  const [subcategory, setSubcategory] = useState<string>(
-    SUBCATEGORIES['服装'][0],
-  );
+  const [subcategory, setSubcategory] = useState<string>('大衣');
   const [seasons, setSeasons] = useState<Season[]>([currentSeason()]);
   const [namePrefix, setNamePrefix] = useState('');
   const [photoUris, setPhotoUris] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
-  const subcategories = useMemo(() => SUBCATEGORIES[category], [category]);
+  const subcategories = useMemo(
+    () => subcategoriesOf(category),
+    [subcategoriesOf, category],
+  );
 
-  const onSelectCategory = useCallback((label: string) => {
-    const next = label as Category;
-    setCategory(next);
-    setSubcategory(SUBCATEGORIES[next][0]);
-  }, []);
+  const onSelectCategory = useCallback(
+    (label: string) => {
+      setCategory(label);
+      setSubcategory(subcategoriesOf(label)[0] ?? '');
+    },
+    [subcategoriesOf],
+  );
 
   const toggleSeason = useCallback((label: string) => {
     const season = label as Season;
@@ -117,6 +120,13 @@ export default function BatchAddScreen() {
   }, []);
 
   const save = useCallback(async () => {
+    if (!subcategory) {
+      Alert.alert(
+        '还差二级类目',
+        '这个类目下还没有二级类目，点「添加分类」加一个吧。',
+      );
+      return;
+    }
     if (photoUris.length === 0) {
       Alert.alert('还没选照片', '先从相册多选几张照片，再保存进衣橱。');
       return;
@@ -205,7 +215,7 @@ export default function BatchAddScreen() {
 
         <Text style={styles.label}>类目</Text>
         <View style={styles.chipRow}>
-          {CATEGORIES.map((label) => (
+          {categories.map((label) => (
             <Chip
               key={label}
               label={label}
@@ -214,6 +224,14 @@ export default function BatchAddScreen() {
               variant="solid"
             />
           ))}
+          <AddCategory
+            placeholder="新类目名，如：配饰"
+            onAdd={addCategory}
+            onAdded={(name) => {
+              setCategory(name);
+              setSubcategory('');
+            }}
+          />
         </View>
 
         <Text style={styles.label}>二级类目</Text>
@@ -227,6 +245,11 @@ export default function BatchAddScreen() {
               variant="soft"
             />
           ))}
+          <AddCategory
+            placeholder={`在「${category}」下加二级，如：帽子`}
+            onAdd={(name) => addSubcategory(category, name)}
+            onAdded={setSubcategory}
+          />
         </View>
 
         <Text style={styles.label}>季节（可多选）</Text>

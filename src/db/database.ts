@@ -12,6 +12,7 @@ import * as SQLite from 'expo-sqlite';
 import {
   DEMO_ITEMS,
   type Category,
+  type CustomCategory,
   type ItemStatus,
   type Outfit,
   type Season,
@@ -104,6 +105,13 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
     );
     CREATE INDEX IF NOT EXISTS idx_item_documents_item
       ON item_documents (item_id);
+    CREATE TABLE IF NOT EXISTS custom_categories (
+      id TEXT PRIMARY KEY,
+      parent TEXT NOT NULL DEFAULT '',
+      name TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      UNIQUE (parent, name)
+    );
   `);
   // 旧版本 items 表没有状态日期两列，逐列补上（新装已在建表语句里）
   const columns = await db.getAllAsync<{ name: string }>(
@@ -585,6 +593,36 @@ export async function deleteOutfitRow(id: string): Promise<void> {
   });
 }
 
+// ---------- 自定义分类 ----------
+
+export async function loadCustomCategories(): Promise<CustomCategory[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{
+    id: string;
+    parent: string;
+    name: string;
+    created_at: number;
+  }>('SELECT * FROM custom_categories ORDER BY created_at ASC');
+  return rows.map((row) => ({
+    id: row.id,
+    parent: row.parent,
+    name: row.name,
+    createdAt: row.created_at,
+  }));
+}
+
+/** 同 parent 下同名已存在时忽略（返回 false），不报错 */
+export async function insertCustomCategory(
+  entry: CustomCategory,
+): Promise<boolean> {
+  const db = await getDb();
+  const result = await db.runAsync(
+    'INSERT OR IGNORE INTO custom_categories (id, parent, name, created_at) VALUES (?, ?, ?, ?)',
+    [entry.id, entry.parent, entry.name, entry.createdAt],
+  );
+  return result.changes > 0;
+}
+
 // ---------- 备份导入（覆盖 / 合并） ----------
 
 /**
@@ -596,6 +634,7 @@ export async function replaceAllData(
   outfits: Outfit[],
   wearLog: WearLogEntry[] = [],
   documents: ItemDocument[] = [],
+  customCategories: CustomCategory[] = [],
 ): Promise<{ addedWearLogs: number; addedDocuments: number }> {
   const db = await getDb();
   let addedWearLogs = 0;
@@ -606,6 +645,13 @@ export async function replaceAllData(
     await db.runAsync('DELETE FROM wear_log');
     await db.runAsync('DELETE FROM item_documents');
     await db.runAsync('DELETE FROM items');
+    await db.runAsync('DELETE FROM custom_categories');
+    for (const entry of customCategories) {
+      await db.runAsync(
+        'INSERT OR IGNORE INTO custom_categories (id, parent, name, created_at) VALUES (?, ?, ?, ?)',
+        [entry.id, entry.parent, entry.name, entry.createdAt],
+      );
+    }
     for (const item of items) await insertItemRow(db, item);
     for (const outfit of outfits) {
       await db.runAsync(
@@ -659,6 +705,7 @@ export async function mergeData(
   outfits: Outfit[],
   wearLog: WearLogEntry[] = [],
   documents: ItemDocument[] = [],
+  customCategories: CustomCategory[] = [],
 ): Promise<{
   addedItems: number;
   addedOutfits: number;
@@ -673,6 +720,12 @@ export async function mergeData(
   let addedDocuments = 0;
   let skippedDocuments = 0;
   await db.withTransactionAsync(async () => {
+    for (const entry of customCategories) {
+      await db.runAsync(
+        'INSERT OR IGNORE INTO custom_categories (id, parent, name, created_at) VALUES (?, ?, ?, ?)',
+        [entry.id, entry.parent, entry.name, entry.createdAt],
+      );
+    }
     for (const item of items) {
       const existing = await db.getFirstAsync<{ id: string }>(
         'SELECT id FROM items WHERE id = ?',

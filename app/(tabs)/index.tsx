@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,24 +9,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ItemCard } from '../../src/components/ItemCard';
 import { useWardrobe } from '../../src/context/WardrobeContext';
 import {
-  CATEGORIES,
-  DEMO_OUTFITS,
   RETURN_STATUSES,
-  type Category,
   type WardrobeItem,
 } from '../../src/data/demoItems';
 import { daysUntilISO } from '../../src/lib/dates';
 import { radius, makeSoftShadow, spacing, type ThemeColors } from '../../src/theme';
 import { useTheme } from '../../src/context/ThemeContext';
 
-const CATEGORY_ICONS: Record<Category, React.ComponentProps<typeof Ionicons>['name']> = {
+const CATEGORY_ICONS: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
   服装: 'shirt-outline',
   鞋子: 'footsteps-outline',
   包包: 'bag-handle-outline',
   首饰: 'diamond-outline',
 };
 
-const CATEGORY_UNITS: Record<Category, string> = {
+const CATEGORY_UNITS: Record<string, string> = {
   服装: '件',
   鞋子: '双',
   包包: '个',
@@ -38,7 +35,7 @@ export default function HomeScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { items, outfits } = useWardrobe();
+  const { items, outfits, categories } = useWardrobe();
   const [outfitIndex, setOutfitIndex] = useState(0);
 
   // 取回提醒：送洗/维修/借出且预计取回日在 3 天内（含已逾期）
@@ -54,14 +51,15 @@ export default function HomeScreen() {
   }, [items]);
 
   const counts = useMemo(() => {
-    const map = new Map<Category, number>();
+    const map = new Map<string, number>();
     for (const item of items) {
       map.set(item.category, (map.get(item.category) ?? 0) + 1);
     }
     return map;
   }, [items]);
 
-  // 今日穿搭：优先展示已保存的穿搭组合，没有时保持演示轮换
+  // 今日穿搭：只展示用户自己保存的组合；没有组合时显示引导，
+  // 不再轮换演示文案（清空演示数据后首页还像没清干净）
   const savedOutfit =
     outfits.length > 0 ? outfits[outfitIndex % outfits.length] : undefined;
   const outfit = savedOutfit
@@ -73,10 +71,20 @@ export default function HomeScreen() {
             .filter(Boolean)
             .join(' · ') || '这套组合里的单品已不在衣橱里啦',
       }
-    : DEMO_OUTFITS[outfitIndex % DEMO_OUTFITS.length];
+    : null;
+
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 6
+      ? '夜深了，今天穿什么？'
+      : hour < 12
+        ? '早上好，今天穿什么？'
+        : hour < 18
+          ? '下午好，今天穿什么？'
+          : '晚上好，今天穿什么？';
 
   const goCategory = useCallback(
-    (category: Category) => {
+    (category: string) => {
       router.push({ pathname: '/(tabs)/wardrobe', params: { category } });
     },
     [router],
@@ -118,7 +126,7 @@ export default function HomeScreen() {
 
   const header = (
     <View>
-      <Text style={styles.greeting}>早上好，今天穿什么？</Text>
+      <Text style={styles.greeting}>{greeting}</Text>
       <Text style={styles.subtitle}>珍衣橱 · 我的衣橱</Text>
 
       <Pressable
@@ -136,21 +144,48 @@ export default function HomeScreen() {
         end={{ x: 1, y: 1 }}
         style={styles.hero}
       >
-        <View style={styles.heroTopRow}>
-          <Text style={styles.heroTitle}>{outfit.title}</Text>
-          <View style={styles.heroBadge}>
-            <Text style={styles.heroBadgeText}>今日精选</Text>
-          </View>
-        </View>
-        <Text style={styles.heroItems}>{outfit.items}</Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setOutfitIndex((i) => i + 1)}
-          style={({ pressed }) => [styles.heroButton, pressed ? styles.pressed : null]}
-        >
-          <Ionicons name="refresh-outline" size={15} color="#FFFFFF" />
-          <Text style={styles.heroButtonText}>换一套</Text>
-        </Pressable>
+        {outfit ? (
+          <>
+            <View style={styles.heroTopRow}>
+              <Text style={styles.heroTitle}>{outfit.title}</Text>
+              <View style={styles.heroBadge}>
+                <Text style={styles.heroBadgeText}>今日精选</Text>
+              </View>
+            </View>
+            <Text style={styles.heroItems}>{outfit.items}</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setOutfitIndex((i) => i + 1)}
+              style={({ pressed }) => [styles.heroButton, pressed ? styles.pressed : null]}
+            >
+              <Ionicons name="refresh-outline" size={15} color="#FFFFFF" />
+              <Text style={styles.heroButtonText}>换一套</Text>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <Text style={styles.heroTitle}>
+              {items.length === 0 ? '先把衣服放进衣橱吧' : '还没有穿搭组合'}
+            </Text>
+            <Text style={styles.heroItems}>
+              {items.length === 0
+                ? '添加第一件单品，或者从相册批量导入一柜子照片，之后就能组穿搭、记穿着啦。'
+                : '把常穿的几件组一套 Look，以后点一下就能记「今天穿了」。'}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                router.push(items.length === 0 ? '/add' : '/(tabs)/outfits')
+              }
+              style={({ pressed }) => [styles.heroButton, pressed ? styles.pressed : null]}
+            >
+              <Ionicons name="add" size={15} color="#FFFFFF" />
+              <Text style={styles.heroButtonText}>
+                {items.length === 0 ? '添加单品' : '去组一套'}
+              </Text>
+            </Pressable>
+          </>
+        )}
       </LinearGradient>
 
       {dueReminders.length > 0 ? (
@@ -200,8 +235,12 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      <View style={styles.categoryRow}>
-        {CATEGORIES.map((category) => (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.categoryRow}
+      >
+        {categories.map((category) => (
           <Pressable
             key={category}
             accessibilityRole="button"
@@ -211,15 +250,19 @@ export default function HomeScreen() {
               pressed ? styles.pressed : null,
             ]}
           >
-            <Ionicons name={CATEGORY_ICONS[category]} size={24} color={colors.primary} />
+            <Ionicons
+              name={CATEGORY_ICONS[category] ?? 'pricetag-outline'}
+              size={24}
+              color={colors.primary}
+            />
             <Text style={styles.categoryName}>{category}</Text>
             <Text style={styles.categoryCount}>
               {counts.get(category) ?? 0}
-              {CATEGORY_UNITS[category]}
+              {CATEGORY_UNITS[category] ?? '件'}
             </Text>
           </Pressable>
         ))}
-      </View>
+      </ScrollView>
 
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>我的单品</Text>
@@ -333,9 +376,9 @@ const makeStyles = (colors: ThemeColors) =>
   reminderName: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.text },
   reminderDue: { fontSize: 13, color: colors.textSecondary },
   reminderOverdue: { color: '#C93A4B', fontWeight: '700' },
-  categoryRow: { flexDirection: 'row', gap: 10, marginTop: spacing.sectionGap },
+  categoryRow: { flexDirection: 'row', gap: 10, marginTop: spacing.sectionGap, paddingRight: 4 },
   categoryBlock: {
-    flex: 1,
+    width: 82,
     backgroundColor: colors.primarySoft,
     borderRadius: radius.cardSmall,
     alignItems: 'center',

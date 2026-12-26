@@ -12,7 +12,6 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useWardrobe } from '../../src/context/WardrobeContext';
-import { CATEGORIES } from '../../src/data/demoItems';
 import { exportBackup, pickBackupFile } from '../../src/lib/backup';
 import {
   THEMES,
@@ -36,6 +35,8 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const {
     items,
+    categories,
+    customCategories,
     outfits,
     wearLog,
     documents,
@@ -80,7 +81,7 @@ export default function ProfileScreen() {
     const doExport = async () => {
       setBusy(true);
       try {
-        await exportBackup(items, outfits, wearLog, documents);
+        await exportBackup(items, outfits, wearLog, documents, customCategories);
       } catch (error) {
         Alert.alert(
           '导出没成功',
@@ -102,7 +103,7 @@ export default function ProfileScreen() {
       return;
     }
     await doExport();
-  }, [busy, items, outfits, wearLog, documents]);
+  }, [busy, items, outfits, wearLog, documents, customCategories]);
 
   const onImport = useCallback(async () => {
     if (busy) return;
@@ -197,7 +198,7 @@ export default function ProfileScreen() {
         </View>
 
         <View style={styles.categoryCard}>
-          {CATEGORIES.map((category) => (
+          {categories.map((category) => (
             <View key={category} style={styles.categoryRow}>
               <Text style={styles.categoryName}>{category}</Text>
               <Text style={styles.categoryCount}>
