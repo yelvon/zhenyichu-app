@@ -1,5 +1,5 @@
-import { useCallback, useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,14 +14,61 @@ export default function AddItemScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { addItem } = useWardrobe();
+  const {
+    addItem, items, hasDemoItems, clearDemoItems,
+    demoKeepAsked, markDemoKeepAsked, toggleWearToday,
+  } = useWardrobe();
+  const [formKey, setFormKey] = useState(0);
 
   const onSubmit = useCallback(
     async ({ draft, pickedImageUri }: ItemFormSubmit) => {
-      await addItem(draft, pickedImageUri);
-      router.replace('/(tabs)/wardrobe');
+      const wasFirstReal = !items.some((item) => !item.isDemo);
+      const newId = await addItem(draft, pickedImageUri);
+      const showActions = () => {
+        Alert.alert('保存好啦', '接下来想做什么？', [
+          { text: '再加一件', onPress: () => setFormKey((k) => k + 1) },
+          {
+            text: '今天穿了',
+            onPress: () => {
+              void toggleWearToday(newId);
+              router.replace('/(tabs)/wardrobe');
+            },
+          },
+          {
+            text: '用它建搭配',
+            onPress: () =>
+              router.replace({
+                pathname: '/(tabs)/outfits',
+                params: { preselectId: newId },
+              }),
+          },
+          { text: '完成', style: 'cancel', onPress: () => router.replace('/(tabs)/wardrobe') },
+        ]);
+      };
+      if (wasFirstReal && hasDemoItems && !demoKeepAsked) {
+        Alert.alert(
+          '第一件自己的单品保存好啦',
+          '衣橱里还有示例单品，要一键清空吗？只删示例，你刚添加的会保留。',
+          [
+            {
+              text: '保留示例',
+              style: 'cancel',
+              onPress: () => { markDemoKeepAsked(); showActions(); },
+            },
+            {
+              text: '清空示例',
+              onPress: () => {
+                markDemoKeepAsked();
+                void clearDemoItems().then(showActions);
+              },
+            },
+          ],
+        );
+        return;
+      }
+      showActions();
     },
-    [addItem, router],
+    [addItem, router, items, hasDemoItems, clearDemoItems, demoKeepAsked, markDemoKeepAsked, toggleWearToday],
   );
 
   return (
@@ -44,7 +91,7 @@ export default function AddItemScreen() {
           <Text style={styles.batchButtonText}>批量导入</Text>
         </Pressable>
       </View>
-      <ItemForm submitLabel="保存到衣橱" onSubmit={onSubmit} />
+      <ItemForm key={formKey} submitLabel="保存到衣橱" onSubmit={onSubmit} />
     </View>
   );
 }

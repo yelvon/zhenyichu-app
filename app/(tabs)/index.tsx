@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -35,7 +35,36 @@ export default function HomeScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { items, outfits, categories } = useWardrobe();
+  const {
+    items, outfits, categories, wearLog, clearDemoItems,
+    lastBackupAt, backupReminderDismissed, dismissBackupReminder,
+    checklistHidden, setChecklistHidden,
+  } = useWardrobe();
+  const demoCount = items.filter((item) => item.isDemo).length;
+  const realItems = items.filter((item) => !item.isDemo);
+  const checklistSteps = [
+    { label: '添加第一件单品', done: realItems.length > 0, go: () => router.push('/add') },
+    {
+      label: '记录今天穿了',
+      done: wearLog.some((e) => realItems.some((i) => i.id === e.itemId)),
+      go: () => router.push('/(tabs)/wardrobe'),
+    },
+    { label: '建一个搭配组合', done: outfits.length > 0, go: () => router.push('/(tabs)/outfits') },
+  ];
+  const showChecklist =
+    demoCount === 0 && !checklistHidden && !checklistSteps.every((s) => s.done);
+  const showBackupReminder =
+    realItems.length >= 10 && lastBackupAt === null && !backupReminderDismissed;
+  const confirmClearDemo = useCallback(() => {
+    Alert.alert(
+      '清空示例衣橱？',
+      `只删 ${demoCount} 件示例单品，你自己添加的都会保留，重启也不会再出现。这个操作不能撤销。`,
+      [
+        { text: '再想想', style: 'cancel' },
+        { text: '一键清空', style: 'destructive', onPress: () => void clearDemoItems() },
+      ],
+    );
+  }, [demoCount, clearDemoItems]);
   const [outfitIndex, setOutfitIndex] = useState(0);
 
   // 取回提醒：送洗/维修/借出且预计取回日在 3 天内（含已逾期）
@@ -115,6 +144,7 @@ export default function HomeScreen() {
             tileHeight={item.tileHeight}
             imageUri={item.imageUri}
             incomplete={item.incomplete}
+            isDemo={item.isDemo}
           />
         </View>
       );
@@ -128,6 +158,56 @@ export default function HomeScreen() {
     <View>
       <Text style={styles.greeting}>{greeting}</Text>
       <Text style={styles.subtitle}>珍衣橱 · 我的衣橱</Text>
+
+      {demoCount > 0 ? (
+        <View style={styles.demoBanner}>
+          <Text style={styles.demoBannerText}>
+            正在看示例衣橱（{demoCount}件），这些不是你的衣服
+          </Text>
+          <Pressable accessibilityRole="button" onPress={confirmClearDemo} style={styles.demoBannerButton}>
+            <Text style={styles.demoBannerButtonText}>一键清空，开始添加我的</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {showChecklist ? (
+        <View style={styles.checklistCard}>
+          <View style={styles.checklistHeader}>
+            <Text style={styles.checklistTitle}>三步用起来</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="关闭清单" onPress={() => setChecklistHidden(true)}>
+              <Ionicons name="close" size={18} color={colors.textMuted} />
+            </Pressable>
+          </View>
+          {checklistSteps.map((step, index) => (
+            <Pressable key={step.label} accessibilityRole="button" onPress={step.go} style={styles.checklistRow}>
+              <Ionicons
+                name={step.done ? 'checkmark-circle' : 'ellipse-outline'}
+                size={20}
+                color={step.done ? colors.primary : colors.textMuted}
+              />
+              <Text style={[styles.checklistLabel, step.done ? styles.checklistDone : null]}>
+                {index + 1}. {step.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      {showBackupReminder ? (
+        <View style={styles.backupCard}>
+          <Text style={styles.backupText}>
+            已经有 {realItems.length} 件自己的单品啦，数据只在这台手机上，导出一份备份更安心。
+          </Text>
+          <View style={styles.backupActions}>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/(tabs)/profile')} style={styles.demoBannerButton}>
+              <Text style={styles.demoBannerButtonText}>去导出备份</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={dismissBackupReminder}>
+              <Text style={styles.backupDismiss}>知道了</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
 
       <Pressable
         accessibilityRole="search"
@@ -397,4 +477,18 @@ const makeStyles = (colors: ThemeColors) =>
   sectionTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
   sectionLink: { fontSize: 14, color: colors.primaryDeep },
   cardWrap: { paddingHorizontal: 5 },
+  demoBanner: { backgroundColor: colors.primarySofter, borderRadius: radius.card, padding: 16, marginTop: 16, gap: 12 },
+  demoBannerText: { fontSize: 14, color: colors.text, lineHeight: 20 },
+  demoBannerButton: { backgroundColor: colors.primary, borderRadius: radius.chip, paddingHorizontal: 16, minHeight: 38, alignSelf: 'flex-start', justifyContent: 'center' },
+  demoBannerButtonText: { fontSize: 14, color: '#FFFFFF', fontWeight: '600' },
+  checklistCard: { backgroundColor: colors.card, borderRadius: radius.card, padding: 16, marginTop: 16, ...makeSoftShadow(colors) },
+  checklistHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  checklistTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
+  checklistRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  checklistLabel: { fontSize: 15, color: colors.text },
+  checklistDone: { color: colors.textMuted, textDecorationLine: 'line-through' },
+  backupCard: { backgroundColor: colors.primarySofter, borderRadius: radius.card, padding: 16, marginTop: 16, gap: 12 },
+  backupText: { fontSize: 14, color: colors.text, lineHeight: 20 },
+  backupActions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  backupDismiss: { fontSize: 14, color: colors.textSecondary },
 });

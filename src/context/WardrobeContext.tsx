@@ -44,6 +44,8 @@ import {
   replaceAllData,
   updateItemRow,
   updateItemRowsBatch,
+  getMetaValue,
+  setMeta,
 } from '../db/database';
 import {
   deleteAllDocumentPhotos,
@@ -116,7 +118,19 @@ interface WardrobeContextValue {
   ) => Promise<void>;
   deleteDocument: (id: string) => Promise<void>;
   loading: boolean;
-  addItem: (item: WardrobeItem, pickedImageUri?: string) => Promise<void>;
+  /** P0 偏好（meta 本机保存，不进备份） */
+  lastEntrySeasons: Season[];
+  lastEntryStatus: ItemStatus;
+  rememberEntryDefaults: (seasons: Season[], status: ItemStatus) => void;
+  demoKeepAsked: boolean;
+  markDemoKeepAsked: () => void;
+  lastBackupAt: number | null;
+  markBackupDone: () => void;
+  backupReminderDismissed: boolean;
+  dismissBackupReminder: () => void;
+  checklistHidden: boolean;
+  setChecklistHidden: (hidden: boolean) => void;
+  addItem: (item: WardrobeItem, pickedImageUri?: string) => Promise<string>;
   /** 批量快速建档：多张照片一次进衣橱（待完善标记由调用方打好） */
   /** 返回成功/失败件数，单件失败不回滚整批 */
   addItemsBatch: (
@@ -197,6 +211,12 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   const [vaultUnlocked, setVaultUnlocked] = useState(false);
   const [vaultHasPin, setVaultHasPin] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [lastEntrySeasons, setLastEntrySeasons] = useState<Season[]>([]);
+  const [lastEntryStatus, setLastEntryStatus] = useState<ItemStatus>('在家');
+  const [demoKeepAsked, setDemoKeepAsked] = useState(false);
+  const [lastBackupAt, setLastBackupAt] = useState<number | null>(null);
+  const [backupReminderDismissed, setBackupReminderDismissed] = useState(false);
+  const [checklistHidden, setChecklistHiddenState] = useState(false);
 
   const reload = useCallback(async () => {
     const [
@@ -218,6 +238,30 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     setDocuments(loadedDocuments);
     setCustomCategories(loadedCustomCategories);
     setVaultHasPin(await hasVaultPin());
+    const [seasonsRaw, statusRaw, keepRaw, backupRaw, dismissRaw, checklistRaw] =
+      await Promise.all([
+        getMetaValue('p0_last_seasons'),
+        getMetaValue('p0_last_status'),
+        getMetaValue('p0_demo_keep_asked'),
+        getMetaValue('p0_last_backup_at'),
+        getMetaValue('p0_backup_reminder_dismissed'),
+        getMetaValue('p0_checklist_hidden'),
+      ]);
+    const validSeasons: Season[] = ['春', '夏', '秋', '冬'];
+    setLastEntrySeasons(
+      (seasonsRaw ?? '').split(',').filter((v): v is Season =>
+        validSeasons.includes(v as Season),
+      ),
+    );
+    const validStatuses: ItemStatus[] = ['在家', '换季收纳', '送洗中', '维修中', '借出'];
+    if (statusRaw && validStatuses.includes(statusRaw as ItemStatus)) {
+      setLastEntryStatus(statusRaw as ItemStatus);
+    }
+    setDemoKeepAsked(keepRaw === '1');
+    const backupAt = backupRaw ? Number(backupRaw) : NaN;
+    setLastBackupAt(Number.isFinite(backupAt) && backupAt > 0 ? backupAt : null);
+    setBackupReminderDismissed(dismissRaw === '1');
+    setChecklistHiddenState(checklistRaw === '1');
     return loadedItems;
   }, []);
 
@@ -395,6 +439,30 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     [addCustomCategory],
   );
 
+  const rememberEntryDefaults = useCallback((seasons: Season[], status: ItemStatus) => {
+    setLastEntrySeasons(seasons);
+    setLastEntryStatus(status);
+    void setMeta('p0_last_seasons', seasons.join(',')).catch(() => {});
+    void setMeta('p0_last_status', status).catch(() => {});
+  }, []);
+  const markDemoKeepAsked = useCallback(() => {
+    setDemoKeepAsked(true);
+    void setMeta('p0_demo_keep_asked', '1').catch(() => {});
+  }, []);
+  const markBackupDone = useCallback(() => {
+    const now = Date.now();
+    setLastBackupAt(now);
+    void setMeta('p0_last_backup_at', String(now)).catch(() => {});
+  }, []);
+  const dismissBackupReminder = useCallback(() => {
+    setBackupReminderDismissed(true);
+    void setMeta('p0_backup_reminder_dismissed', '1').catch(() => {});
+  }, []);
+  const setChecklistHidden = useCallback((hidden: boolean) => {
+    setChecklistHiddenState(hidden);
+    void setMeta('p0_checklist_hidden', hidden ? '1' : '0').catch(() => {});
+  }, []);
+
   const addItem = useCallback(
     async (item: WardrobeItem, pickedImageUri?: string) => {
       const photoPath = pickedImageUri
@@ -415,6 +483,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       await syncReturnReminder(toSave, {
         requestPermission: Boolean(toSave.expectedReturn),
       });
+      return toSave.id;
     },
     [],
   );
@@ -840,6 +909,17 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       deleteDocument,
       setVaultLockPaused,
       loading,
+      lastEntrySeasons,
+      lastEntryStatus,
+      rememberEntryDefaults,
+      demoKeepAsked,
+      markDemoKeepAsked,
+      lastBackupAt,
+      markBackupDone,
+      backupReminderDismissed,
+      dismissBackupReminder,
+      checklistHidden,
+      setChecklistHidden,
       addItem,
       addItemsBatch,
       duplicateItem,
@@ -876,6 +956,17 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       deleteDocument,
       setVaultLockPaused,
       loading,
+      lastEntrySeasons,
+      lastEntryStatus,
+      rememberEntryDefaults,
+      demoKeepAsked,
+      markDemoKeepAsked,
+      lastBackupAt,
+      markBackupDone,
+      backupReminderDismissed,
+      dismissBackupReminder,
+      checklistHidden,
+      setChecklistHidden,
       addItem,
       addItemsBatch,
       duplicateItem,
