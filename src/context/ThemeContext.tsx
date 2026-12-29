@@ -1,5 +1,5 @@
 /**
- * 主题换肤：四套配色（莓果粉/薰衣草紫/薄荷绿/可可奶茶），
+ * 风格包：三套风格（法式优雅默认/浪漫柔粉/马卡龙），旧四色 id 自动迁移，
  * 选择存本机 meta 表，重启保留；不联网、不进备份。
  * 页面用 useTheme() 取当前配色，样式用 makeStyles(colors) 动态生成。
  */
@@ -17,6 +17,7 @@ import {
 import { getMetaValue, setMeta } from '../db/database';
 import {
   DEFAULT_THEME_ID,
+  LEGACY_THEME_MAP,
   THEMES,
   themeColors,
   type ThemeColors,
@@ -46,16 +47,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     void (async () => {
       try {
         const saved = await getMetaValue(THEME_META_KEY);
-        if (
-          !cancelled &&
-          !userPickedRef.current &&
-          saved &&
-          THEMES.some((theme) => theme.id === saved)
-        ) {
-          setThemeIdState(saved as ThemeId);
+        const migrated = saved
+          ? THEMES.some((theme) => theme.id === saved)
+            ? (saved as ThemeId)
+            : LEGACY_THEME_MAP[saved]
+          : undefined;
+        if (!cancelled && !userPickedRef.current && migrated) {
+          setThemeIdState(migrated);
         }
       } catch {
-        // 读不到就用默认莓果粉，不挡启动
+        // 读不到就用默认法式优雅，不挡启动
       }
     })();
     return () => {

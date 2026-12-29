@@ -12,7 +12,6 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useWardrobe } from '../../src/context/WardrobeContext';
-import { AnimatedNumber } from '../../src/components/motion';
 import { exportBackup, pickBackupFile } from '../../src/lib/backup';
 import {
   THEMES,
@@ -21,7 +20,9 @@ import {
   spacing,
   type ThemeColors,
 } from '../../src/theme';
+import { Image } from 'expo-image';
 import { useTheme, useThemeSelection } from '../../src/context/ThemeContext';
+import { STYLE_ASSETS } from '../../src/styleAssets';
 
 /**
  * 我的页：真实统计 + 本地备份导出/导入 + 清空演示 + 隐私说明。
@@ -204,17 +205,17 @@ export default function ProfileScreen() {
 
         <View style={styles.statsCard}>
           <View style={styles.stat}>
-            <AnimatedNumber value={items.length} style={styles.statValue} />
+            <Text style={styles.statValue}>{items.length}</Text>
             <Text style={styles.statLabel}>件单品</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.stat}>
-            <AnimatedNumber value={outfits.length} style={styles.statValue} />
+            <Text style={styles.statValue}>{outfits.length}</Text>
             <Text style={styles.statLabel}>套穿搭</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.stat}>
-            <AnimatedNumber value={totalValue} prefix="¥" style={styles.statValue} />
+            <Text style={styles.statValue}>¥{totalValue}</Text>
             <Text style={styles.statLabel}>衣橱总价值</Text>
           </View>
         </View>
@@ -287,37 +288,18 @@ export default function ProfileScreen() {
           </View>
         </Pressable>
 
-        <Text style={styles.sectionTitle}>主题换肤</Text>
-        <View style={styles.themeRow}>
+        <Text style={styles.sectionTitle}>风格包</Text>
+        <View style={styles.styleRow}>
           {THEMES.map((theme) => {
             const selected = theme.id === themeId;
             return (
-              <Pressable
-                key={theme.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                accessibilityLabel={`主题${theme.label}`}
-                onPress={() => setThemeId(theme.id)}
-                style={({ pressed }) => [
-                  styles.themeOption,
-                  selected ? styles.themeOptionSelected : null,
-                  pressed ? styles.pressed : null,
-                ]}
-              >
-                <View
-                  style={[
-                    styles.themeSwatch,
-                    { backgroundColor: theme.colors.primary },
-                  ]}
-                />
-                <Text style={styles.themeLabel}>{theme.label}</Text>
-                {selected ? (
-                  <Ionicons
-                    name="checkmark-circle"
-                    size={16}
-                    color={colors.primary}
-                  />
-                ) : null}
+              <Pressable key={theme.id} accessibilityRole="button" accessibilityState={{ selected }}
+                accessibilityLabel={`风格${theme.label}`} onPress={() => setThemeId(theme.id)}
+                style={({ pressed }) => [styles.styleCard, selected ? styles.styleCardSelected : null, pressed ? styles.pressed : null]}>
+                <Image source={STYLE_ASSETS[theme.id].preview} style={styles.stylePreview} contentFit="cover" transition={200} />
+                <Text style={styles.styleLabel}>{theme.label}</Text>
+                <Text style={styles.styleTagline}>{theme.tagline}</Text>
+                {selected ? <Ionicons name="checkmark-circle" size={18} color={colors.brandRed} /> : null}
               </Pressable>
             );
           })}
@@ -430,21 +412,12 @@ const makeStyles = (colors: ThemeColors) =>
     marginTop: spacing.sectionGap,
     marginBottom: 12,
   },
-  themeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  themeOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    borderRadius: radius.chip,
-    paddingHorizontal: 14,
-    minHeight: 44,
-  },
-  themeOptionSelected: { borderColor: colors.primary, backgroundColor: colors.primarySofter },
-  themeSwatch: { width: 18, height: 18, borderRadius: 9 },
-  themeLabel: { fontSize: 14, color: colors.text },
+  styleRow: { flexDirection: 'row', gap: 10 },
+  styleCard: { flex: 1, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.borderSoft, borderRadius: radius.cardSmall, padding: 8, alignItems: 'center', gap: 3 },
+  styleCardSelected: { borderColor: colors.brandRed, backgroundColor: colors.primarySofter },
+  stylePreview: { width: '100%', aspectRatio: 0.62, borderRadius: 10, marginBottom: 4 },
+  styleLabel: { fontSize: 15, fontWeight: '700', color: colors.text },
+  styleTagline: { fontSize: 11, color: colors.textSecondary, textAlign: 'center' },
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',

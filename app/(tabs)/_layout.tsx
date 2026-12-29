@@ -5,7 +5,6 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { type ThemeColors } from '../../src/theme';
 import { useTheme } from '../../src/context/ThemeContext';
-import { PopOnChange } from '../../src/components/motion';
 
 /**
  * expo-router 58 的 tabBar props 形状（公开入口未导出该类型，这里声明最小子集）：
@@ -30,8 +29,7 @@ const TAB_META: Record<string, { label: string; icon: IoniconName }> = {
 };
 
 /**
- * 自定义底部 tab 栏：选中态是效果图里的粉色胶囊（大圆角实心莓果粉，
- * 图标+文字一起变白），未选中为灰粉。底部 padding 用导航传入的安全区 inset。
+ * 自定义底部 tab 栏：小红书层级：白底栏，选中图标+文字品牌红加小圆点，未选中灰。底部 padding 用导航传入的安全区 inset。
  */
 function PinkTabBar({ state, navigateToTab, insets }: PinkTabBarProps) {
   const colors = useTheme();
@@ -52,16 +50,15 @@ function PinkTabBar({ state, navigateToTab, insets }: PinkTabBarProps) {
             }}
             style={[styles.tab, focused ? styles.tabFocused : null]}
           >
-            <PopOnChange trigger={focused}>
-              <Ionicons
-                name={meta.icon}
-                size={21}
-                color={focused ? '#FFFFFF' : colors.textMuted}
-              />
-            </PopOnChange>
+            <Ionicons
+              name={meta.icon}
+              size={21}
+              color={focused ? colors.brandRed : colors.textMuted}
+            />
             <Text style={[styles.label, focused ? styles.labelFocused : null]}>
               {meta.label}
             </Text>
+            {focused ? <View style={styles.dot} /> : null}
           </Pressable>
         );
       })}
@@ -113,7 +110,8 @@ const makeStyles = (colors: ThemeColors) =>
     justifyContent: 'center',
     gap: 2,
   },
-  tabFocused: { backgroundColor: colors.primary },
+  tabFocused: {},
+  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.brandRed },
   label: { fontSize: 13, color: colors.textMuted },
-  labelFocused: { color: '#FFFFFF', fontWeight: '600' },
+  labelFocused: { color: colors.brandRed, fontWeight: '700' },
 });
