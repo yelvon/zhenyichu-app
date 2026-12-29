@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddCategory } from '../../src/components/AddCategory';
 import { Chip } from '../../src/components/Chip';
 import { ItemCard } from '../../src/components/ItemCard';
+import { FadeInUp, Floaty } from '../../src/components/motion';
 import { useWardrobe } from '../../src/context/WardrobeContext';
 import {
   ALL_SEASONS,
@@ -228,7 +229,7 @@ export default function WardrobeScreen() {
   }, [applyBatch, batchBox]);
 
   const renderItem = useCallback(
-    ({ item }: { item: WardrobeItem }) => {
+    ({ item, index }: { item: WardrobeItem; index: number }) => {
       return (
         <View style={styles.cardWrap}>
           <ItemCard
@@ -247,6 +248,7 @@ export default function WardrobeScreen() {
             imageUri={item.imageUri}
             incomplete={item.incomplete}
             isDemo={item.isDemo}
+            enterIndex={index}
           />
         </View>
       );
@@ -394,12 +396,14 @@ export default function WardrobeScreen() {
         // masonry 的空组件（清空演示数据后衣橱 tab 空白就是栽在这里）
         <ScrollView style={styles.emptyScreen} contentContainerStyle={styles.emptyContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           {header}
-          <View style={styles.empty}>
-            <Ionicons
-              name="shirt-outline"
-              size={44}
-              color={colors.primary}
-            />
+          <FadeInUp style={styles.empty}>
+            <Floaty>
+              <Ionicons
+                name="shirt-outline"
+                size={44}
+                color={colors.primary}
+              />
+            </Floaty>
             <Text style={styles.emptyTitle}>
               {items.length === 0
                 ? '衣橱还是空的，把第一件放进来吧'
@@ -433,7 +437,7 @@ export default function WardrobeScreen() {
                 <Text style={styles.emptySecondaryText}>清除筛选</Text>
               </Pressable>
             ) : null}
-          </View>
+          </FadeInUp>
         </ScrollView>
       ) : (
         <FlashList
