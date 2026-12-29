@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { type ThemeColors } from '../../src/theme';
 import { useTheme } from '../../src/context/ThemeContext';
+import { PopOnChange } from '../../src/components/motion';
 
 /**
  * expo-router 58 的 tabBar props 形状（公开入口未导出该类型，这里声明最小子集）：
@@ -50,11 +51,13 @@ function PinkTabBar({ state, navigateToTab, insets }: PinkTabBarProps) {
             }}
             style={[styles.tab, focused ? styles.tabFocused : null]}
           >
-            <Ionicons
-              name={meta.icon}
-              size={21}
-              color={focused ? colors.brandRed : colors.textMuted}
-            />
+            <PopOnChange trigger={focused}>
+              <Ionicons
+                name={meta.icon}
+                size={21}
+                color={focused ? colors.brandRed : colors.textMuted}
+              />
+            </PopOnChange>
             <Text style={[styles.label, focused ? styles.labelFocused : null]}>
               {meta.label}
             </Text>

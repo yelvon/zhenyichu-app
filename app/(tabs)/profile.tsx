@@ -12,6 +12,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useWardrobe } from '../../src/context/WardrobeContext';
+import { AnimatedNumber } from '../../src/components/motion';
 import { exportBackup, pickBackupFile } from '../../src/lib/backup';
 import {
   THEMES,
@@ -205,17 +206,17 @@ export default function ProfileScreen() {
 
         <View style={styles.statsCard}>
           <View style={styles.stat}>
-            <Text style={styles.statValue}>{items.length}</Text>
+            <AnimatedNumber value={items.length} style={styles.statValue} />
             <Text style={styles.statLabel}>件单品</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.stat}>
-            <Text style={styles.statValue}>{outfits.length}</Text>
+            <AnimatedNumber value={outfits.length} style={styles.statValue} />
             <Text style={styles.statLabel}>套穿搭</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.stat}>
-            <Text style={styles.statValue}>¥{totalValue}</Text>
+            <AnimatedNumber value={totalValue} prefix="¥" style={styles.statValue} />
             <Text style={styles.statLabel}>衣橱总价值</Text>
           </View>
         </View>

@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ItemCard } from '../../src/components/ItemCard';
+import { AnimatedNumber, FadeInUp } from '../../src/components/motion';
 import { useWardrobe } from '../../src/context/WardrobeContext';
 import {
   RETURN_STATUSES,
@@ -124,7 +125,7 @@ export default function HomeScreen() {
   );
 
   const renderItem = useCallback(
-    ({ item }: { item: WardrobeItem }) => {
+    ({ item, index }: { item: WardrobeItem; index: number }) => {
       return (
         <View style={styles.cardWrap}>
           <ItemCard
@@ -141,6 +142,7 @@ export default function HomeScreen() {
             imageUri={item.imageUri}
             incomplete={item.incomplete}
             isDemo={item.isDemo}
+            enterIndex={index}
           />
         </View>
       );
@@ -230,7 +232,7 @@ export default function HomeScreen() {
       >
         <Image source={STYLE_ASSETS[themeId].hero} style={styles.heroImage} contentFit="cover" transition={200} />
         {outfit ? (
-          <>
+          <FadeInUp key={outfitIndex}>
             <View style={styles.heroTopRow}>
               <Text style={styles.heroTitle}>{outfit.title}</Text>
               <View style={styles.heroBadge}>
@@ -246,7 +248,7 @@ export default function HomeScreen() {
               <Ionicons name="refresh-outline" size={15} color="#FFFFFF" />
               <Text style={styles.heroButtonText}>换一套</Text>
             </Pressable>
-          </>
+          </FadeInUp>
         ) : (
           <>
             <Text style={styles.heroTitle}>
@@ -330,7 +332,11 @@ export default function HomeScreen() {
               <View style={[styles.categoryImage, styles.categoryColorCard]} />
             )}
             <Text style={styles.categoryName}>{category}</Text>
-            <Text style={styles.categoryCount}>{counts.get(category) ?? 0}{CATEGORY_UNITS[category] ?? '件'}</Text>
+            <AnimatedNumber
+              value={counts.get(category) ?? 0}
+              suffix={CATEGORY_UNITS[category] ?? '件'}
+              style={styles.categoryCount}
+            />
           </Pressable>
         ))}
       </View>
