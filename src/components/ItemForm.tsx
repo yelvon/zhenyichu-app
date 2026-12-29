@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddCategory } from './AddCategory';
 import { Chip } from './Chip';
+import { PressableScale } from './motion';
 import { ExpectedReturnField } from './ExpectedReturnField';
 import {
   ALL_SEASONS,
@@ -425,7 +426,7 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
         multiline
       />
 
-      <Pressable accessibilityRole="button" onPress={save} style={styles.saveWrap}>
+      <PressableScale onPress={save} style={styles.saveWrap}>
         <LinearGradient
           colors={colors.gradientButton}
           start={{ x: 0, y: 0 }}
@@ -434,7 +435,7 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
         >
           <Text style={styles.saveButtonText}>{saving ? '保存中…' : submitLabel}</Text>
         </LinearGradient>
-      </Pressable>
+      </PressableScale>
     </ScrollView>
   );
 }

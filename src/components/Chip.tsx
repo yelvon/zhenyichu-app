@@ -1,8 +1,22 @@
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+} from 'react-native-reanimated';
 
 import { radius, type ThemeColors } from '../theme';
 import { useTheme } from '../context/ThemeContext';
+import {
+  PRESS_SCALE_BUTTON,
+  SPRING_POP,
+  SPRING_PRESS,
+  useReducedMotion,
+} from '../lib/motion';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 interface ChipProps {
   label: string;
@@ -21,12 +35,39 @@ export const Chip = memo(function Chip({
 }: ChipProps) {
   const colors = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const reduced = useReducedMotion();
+  const scale = useSharedValue(1);
+  const firstRef = useRef(true);
+
+  // 选中瞬间轻轻弹一下，筛选切换有落点感
+  useEffect(() => {
+    if (firstRef.current) {
+      firstRef.current = false;
+      return;
+    }
+    if (reduced || !selected) return;
+    scale.value = withSequence(
+      withSpring(1.06, SPRING_POP),
+      withSpring(1, SPRING_POP),
+    );
+  }, [selected, reduced, scale]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={() => onPress(label)}
-      style={({ pressed }) => [
+      onPressIn={() => {
+        if (!reduced) scale.value = withSpring(PRESS_SCALE_BUTTON, SPRING_PRESS);
+      }}
+      onPressOut={() => {
+        scale.value = withSpring(1, SPRING_PRESS);
+      }}
+      style={[
         styles.base,
         variant === 'solid' ? styles.solidBase : styles.softBase,
         selected
@@ -34,7 +75,7 @@ export const Chip = memo(function Chip({
             ? styles.solidSelected
             : styles.softSelected
           : null,
-        pressed ? styles.pressed : null,
+        animatedStyle,
       ]}
     >
       <Text
@@ -49,7 +90,7 @@ export const Chip = memo(function Chip({
       >
         {label}
       </Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 });
 
@@ -81,7 +122,6 @@ const makeStyles = (colors: ThemeColors) =>
     backgroundColor: colors.chipBackground,
     borderColor: colors.primary,
   },
-  pressed: { opacity: 0.75 },
   label: { fontSize: 15 },
   labelDefault: { color: colors.text },
   labelSelectedSolid: { color: '#FFFFFF', fontWeight: '600' },

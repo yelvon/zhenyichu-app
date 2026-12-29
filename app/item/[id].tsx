@@ -15,6 +15,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip } from '../../src/components/Chip';
+import { PopOnChange } from '../../src/components/motion';
 import { ExpectedReturnField } from '../../src/components/ExpectedReturnField';
 import { useWardrobe } from '../../src/context/WardrobeContext';
 import {
@@ -269,11 +270,13 @@ export default function ItemDetailScreen() {
             pressed ? styles.pressed : null,
           ]}
         >
-          <Ionicons
-            name={wearStats.wornToday ? 'checkmark-circle' : 'shirt-outline'}
-            size={20}
-            color={wearStats.wornToday ? '#FFFFFF' : colors.primary}
-          />
+          <PopOnChange trigger={wearStats.wornToday}>
+            <Ionicons
+              name={wearStats.wornToday ? 'heart' : 'heart-outline'}
+              size={20}
+              color={wearStats.wornToday ? '#FFFFFF' : colors.primary}
+            />
+          </PopOnChange>
           <Text
             style={[
               styles.wearButtonText,

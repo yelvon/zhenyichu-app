@@ -15,6 +15,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useWardrobe } from '../../src/context/WardrobeContext';
+import { FadeInUp, PopOnChange } from '../../src/components/motion';
 import type { Outfit, WardrobeItem } from '../../src/data/demoItems';
 import { isOutfitWornToday } from '../../src/lib/wear';
 import { radius, makeSoftShadow, spacing, type ThemeColors } from '../../src/theme';
@@ -139,11 +140,13 @@ export default function OutfitsScreen() {
                 pressed ? styles.pressed : null,
               ]}
             >
-              <Ionicons
-                name={wornToday ? 'checkmark-circle' : 'shirt-outline'}
-                size={18}
-                color={wornToday ? '#FFFFFF' : colors.primary}
-              />
+              <PopOnChange trigger={wornToday}>
+                <Ionicons
+                  name={wornToday ? 'heart' : 'heart-outline'}
+                  size={18}
+                  color={wornToday ? '#FFFFFF' : colors.primary}
+                />
+              </PopOnChange>
               <Text
                 style={[
                   styles.wearButtonText,
@@ -268,12 +271,12 @@ export default function OutfitsScreen() {
         keyExtractor={keyExtractor}
         ListHeaderComponent={header}
         ListEmptyComponent={
-          <View style={styles.empty}>
+          <FadeInUp style={styles.empty}>
             <Text style={styles.emptyTitle}>还没有组合</Text>
             <Text style={styles.emptyText}>
               点上面的按钮，把几件单品组一套保存下来，首页「今日穿搭」会优先展示它。
             </Text>
-          </View>
+          </FadeInUp>
         }
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
