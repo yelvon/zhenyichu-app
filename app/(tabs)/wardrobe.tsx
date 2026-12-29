@@ -246,6 +246,7 @@ export default function WardrobeScreen() {
             tileHeight={item.tileHeight}
             imageUri={item.imageUri}
             incomplete={item.incomplete}
+            isDemo={item.isDemo}
           />
         </View>
       );

@@ -20,6 +20,7 @@ interface ItemCardProps {
   selected?: boolean;
   /** 批量建档待完善标记 */
   incomplete?: boolean;
+  isDemo?: boolean;
   name: string;
   subcategory: string;
   price: number;
@@ -37,6 +38,7 @@ export const ItemCard = memo(function ItemCard({
   onLongPressItem,
   selected,
   incomplete,
+  isDemo,
   name,
   subcategory,
   price,
@@ -91,6 +93,11 @@ export const ItemCard = memo(function ItemCard({
           {selected ? (
             <Ionicons name="checkmark" size={16} color="#FFFFFF" />
           ) : null}
+        </View>
+      ) : null}
+      {isDemo ? (
+        <View style={[styles.demoBadge, incomplete ? styles.demoBadgeBelow : null]}>
+          <Text style={styles.demoBadgeText}>示例</Text>
         </View>
       ) : null}
       {incomplete ? (
@@ -149,6 +156,13 @@ const makeStyles = (colors: ThemeColors) =>
     zIndex: 1,
   },
   incompleteBadgeText: { fontSize: 11, fontWeight: '700', color: '#FFFFFF' },
+  demoBadge: {
+    position: 'absolute', top: 10, left: 10, zIndex: 1,
+    backgroundColor: 'rgba(43,35,38,0.62)', borderRadius: radius.chip,
+    paddingHorizontal: 10, paddingVertical: 3,
+  },
+  demoBadgeBelow: { top: 38 },
+  demoBadgeText: { fontSize: 11, fontWeight: '700', color: '#FFFFFF' },
   media: {
     width: '100%',
     borderTopLeftRadius: radius.card,

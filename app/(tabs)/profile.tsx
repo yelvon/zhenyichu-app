@@ -43,6 +43,10 @@ export default function ProfileScreen() {
     clearDemoItems,
     hasDemoItems,
     importBackup,
+    lastBackupAt,
+    markBackupDone,
+    checklistHidden,
+    setChecklistHidden,
   } = useWardrobe();
   const [busy, setBusy] = useState(false);
 
@@ -82,6 +86,7 @@ export default function ProfileScreen() {
       setBusy(true);
       try {
         await exportBackup(items, outfits, wearLog, documents, customCategories);
+        markBackupDone();
       } catch (error) {
         Alert.alert(
           '导出没成功',
@@ -103,7 +108,7 @@ export default function ProfileScreen() {
       return;
     }
     await doExport();
-  }, [busy, items, outfits, wearLog, documents, customCategories]);
+  }, [busy, items, outfits, wearLog, documents, customCategories, markBackupDone]);
 
   const onImport = useCallback(async () => {
     if (busy) return;
@@ -179,6 +184,22 @@ export default function ProfileScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.title}>我的</Text>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={onExport}
+          style={({ pressed }) => [styles.safetyCard, pressed ? styles.pressed : null]}
+        >
+          <Ionicons name="shield-checkmark-outline" size={22} color={colors.primary} />
+          <View style={styles.actionTextWrap}>
+            <Text style={styles.actionText}>数据安全</Text>
+            <Text style={styles.actionHint}>
+              {lastBackupAt
+                ? `上次备份：${new Date(lastBackupAt).toLocaleString('zh-CN')}，点这里再导出一份`
+                : '从未备份过，数据只在这台手机上，点这里导出一份备份'}
+            </Text>
+          </View>
+        </Pressable>
 
         <View style={styles.statsCard}>
           <View style={styles.stat}>
@@ -345,6 +366,20 @@ export default function ProfileScreen() {
           </Pressable>
         ) : null}
 
+        {checklistHidden ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setChecklistHidden(false)}
+            style={({ pressed }) => [styles.actionRow, pressed ? styles.pressed : null]}
+          >
+            <Ionicons name="list-outline" size={22} color={colors.primary} />
+            <View style={styles.actionTextWrap}>
+              <Text style={styles.actionText}>重新打开首页三步清单</Text>
+              <Text style={styles.actionHint}>添加单品、记穿着、建搭配，全部完成会自动消失</Text>
+            </View>
+          </Pressable>
+        ) : null}
+
         <View style={styles.privacyCard}>
           <Ionicons name="lock-closed-outline" size={20} color={colors.primaryDeep} />
           <Text style={styles.privacyText}>
@@ -422,6 +457,11 @@ const makeStyles = (colors: ThemeColors) =>
   actionText: { fontSize: 16, fontWeight: '600', color: colors.primaryDeep },
   actionHint: { fontSize: 13, color: colors.textSecondary, marginTop: 4, lineHeight: 19 },
   pressed: { opacity: 0.75 },
+  safetyCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: colors.primarySoft, borderRadius: radius.card,
+    padding: 16, marginTop: 18,
+  },
   privacyCard: {
     flexDirection: 'row',
     alignItems: 'center',

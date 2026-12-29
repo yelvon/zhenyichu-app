@@ -54,8 +54,10 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
   const colors = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
-  const { categories, subcategoriesOf, addCategory, addSubcategory } =
-    useWardrobe();
+  const {
+    categories, subcategoriesOf, addCategory, addSubcategory,
+    lastEntrySeasons, lastEntryStatus, rememberEntryDefaults,
+  } = useWardrobe();
 
   const [pickedUri, setPickedUri] = useState<string | undefined>(undefined);
   const [photoRemoved, setPhotoRemoved] = useState(false);
@@ -68,11 +70,13 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
     const index = COLOR_OPTIONS.findIndex((c) => c.name === initial?.colorName);
     return index >= 0 ? index : 0;
   });
-  const [seasons, setSeasons] = useState<Season[]>(initial?.seasons ?? ['秋']);
+  const [seasons, setSeasons] = useState<Season[]>(
+    initial?.seasons ?? (lastEntrySeasons.length > 0 ? lastEntrySeasons : []),
+  );
   const [priceText, setPriceText] = useState(
     initial && initial.price > 0 ? String(initial.price) : '',
   );
-  const [status, setStatus] = useState<ItemStatus>(initial?.status ?? '在家');
+  const [status, setStatus] = useState<ItemStatus>(initial?.status ?? lastEntryStatus);
   const [brand, setBrand] = useState(initial?.brand ?? '');
   const [purchaseDate, setPurchaseDate] = useState(initial?.purchaseDate ?? '');
   const [material, setMaterial] = useState(initial?.material ?? '');
@@ -146,11 +150,15 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
   }, []);
 
   const save = useCallback(async () => {
-    const trimmed = name.trim();
-    if (!trimmed) {
-      Alert.alert('还差一个名字', '给这件单品起个名字吧，比如「驼色长款大衣」。');
+    // 必填只有拍照/选图 + 分类；名字没填自动生成，颜色/季节/价格/状态都可跳过
+    if (!initial && !pickedUri) {
+      Alert.alert('先拍张照片吧', '拍照或从相册选一张图，再选好分类就能保存，其他都可以以后补。');
       return;
     }
+    const nowDate = new Date();
+    const trimmed =
+      name.trim() ||
+      `${subcategory || category}·${nowDate.getMonth() + 1}月${nowDate.getDate()}日`;
     if (!subcategory) {
       Alert.alert(
         '还差二级类目',
@@ -179,7 +187,7 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
         colorName: color.name,
         gradient: color.gradient,
         price: Number.parseInt(priceText, 10) || 0,
-        seasons: seasons.length > 0 ? seasons : ['春'],
+        seasons,
         status,
         brand: brand.trim() || undefined,
         purchaseDate: purchaseDate.trim() || undefined,
@@ -202,6 +210,7 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
         isDemo: initial?.isDemo,
         createdAt: initial?.createdAt,
       };
+      rememberEntryDefaults(seasons, status);
       await onSubmit({ draft, pickedImageUri: pickedUri, photoRemoved });
     } catch {
       Alert.alert('保存没成功', '这件单品没能存到本机，再试一次吧。');
@@ -212,7 +221,7 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
     name, saving, colorIndex, initial, category, subcategory, priceText,
     seasons, status, brand, purchaseDate, material, note, storageBox, lentTo,
     expectedReturn,
-    onSubmit, pickedUri, photoRemoved,
+    onSubmit, pickedUri, photoRemoved, rememberEntryDefaults,
   ]);
 
   return (
@@ -264,11 +273,11 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
         <Text style={styles.photoHint}>照片只存这台手机，不会上传</Text>
       </View>
 
-      <Text style={styles.label}>名称</Text>
+      <Text style={styles.label}>名称（可不填，自动生成）</Text>
       <TextInput
         value={name}
         onChangeText={setName}
-        placeholder="比如：驼色长款大衣"
+        placeholder="不填会自动生成，如：大衣·12月29日"
         placeholderTextColor={colors.textMuted}
         style={styles.textField}
       />
@@ -300,7 +309,7 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
         />
       </View>
 
-      <Text style={styles.label}>颜色</Text>
+      <Text style={styles.label}>颜色（可选）</Text>
       <View style={styles.colorRow}>
         {COLOR_OPTIONS.map((color, index) => (
           <Pressable
@@ -318,14 +327,14 @@ export function ItemForm({ initial, submitLabel, onSubmit }: ItemFormProps) {
         ))}
       </View>
 
-      <Text style={styles.label}>季节</Text>
+      <Text style={styles.label}>季节（可选）</Text>
       <View style={styles.chipRow}>
         {ALL_SEASONS.map((label) => (
           <Chip key={label} label={label} selected={seasons.includes(label)} onPress={toggleSeason} variant="soft" />
         ))}
       </View>
 
-      <Text style={styles.label}>购入价格</Text>
+      <Text style={styles.label}>购入价格（可选）</Text>
       <View style={styles.priceField}>
         <Text style={styles.pricePrefix}>¥</Text>
         <TextInput

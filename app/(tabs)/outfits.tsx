@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -11,7 +11,7 @@ import { FlashList } from '@shopify/flash-list';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useWardrobe } from '../../src/context/WardrobeContext';
@@ -35,6 +35,13 @@ export default function OutfitsScreen() {
   const [name, setName] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
+  const { preselectId } = useLocalSearchParams<{ preselectId?: string }>();
+  useEffect(() => {
+    if (preselectId && items.some((item) => item.id === preselectId)) {
+      setSelectedIds([preselectId]);
+      setCreating(true);
+    }
+  }, [preselectId, items]);
 
   const itemById = useMemo(() => {
     const map = new Map<string, WardrobeItem>();
