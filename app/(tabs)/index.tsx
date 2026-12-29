@@ -15,14 +15,9 @@ import {
 } from '../../src/data/demoItems';
 import { daysUntilISO } from '../../src/lib/dates';
 import { radius, makeSoftShadow, spacing, type ThemeColors } from '../../src/theme';
-import { useTheme } from '../../src/context/ThemeContext';
-
-const CATEGORY_ICONS: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
-  服装: 'shirt-outline',
-  鞋子: 'footsteps-outline',
-  包包: 'bag-handle-outline',
-  首饰: 'diamond-outline',
-};
+import { Image } from 'expo-image';
+import { useTheme, useThemeSelection } from '../../src/context/ThemeContext';
+import { CATEGORY_IMAGES, STYLE_ASSETS } from '../../src/styleAssets';
 
 const CATEGORY_UNITS: Record<string, string> = {
   服装: '件',
@@ -33,6 +28,7 @@ const CATEGORY_UNITS: Record<string, string> = {
 
 export default function HomeScreen() {
   const colors = useTheme();
+  const { themeId } = useThemeSelection();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -158,8 +154,16 @@ export default function HomeScreen() {
 
   const header = (
     <View>
+      <View style={styles.brandBar}>
+        <View>
+          <Text style={styles.brandName}>珍衣橱</Text>
+          <Text style={styles.brandSub}>ZHEN YI CHU · 我的衣橱</Text>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="添加单品" onPress={() => router.push('/add')} style={styles.brandAdd}>
+          <Ionicons name="add" size={22} color="#FFFFFF" />
+        </Pressable>
+      </View>
       <Text style={styles.greeting}>{greeting}</Text>
-      <Text style={styles.subtitle}>珍衣橱 · 我的衣橱</Text>
 
       {demoCount > 0 ? (
         <View style={styles.demoBanner}>
@@ -226,6 +230,7 @@ export default function HomeScreen() {
         end={{ x: 1, y: 1 }}
         style={styles.hero}
       >
+        <Image source={STYLE_ASSETS[themeId].hero} style={styles.heroImage} contentFit="cover" transition={200} />
         {outfit ? (
           <FadeInUp key={outfitIndex}>
             <View style={styles.heroTopRow}>
@@ -317,26 +322,15 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.categoryRow}
-      >
-        {categories.map((category) => (
-          <Pressable
-            key={category}
-            accessibilityRole="button"
-            onPress={() => goCategory(category)}
-            style={({ pressed }) => [
-              styles.categoryBlock,
-              pressed ? styles.pressed : null,
-            ]}
-          >
-            <Ionicons
-              name={CATEGORY_ICONS[category] ?? 'pricetag-outline'}
-              size={24}
-              color={colors.primary}
-            />
+      <View style={styles.categoryGrid}>
+        {categories.slice(0, 4).map((category) => (
+          <Pressable key={category} accessibilityRole="button" onPress={() => goCategory(category)}
+            style={({ pressed }) => [styles.categoryBlock, pressed ? styles.pressed : null]}>
+            {CATEGORY_IMAGES[category] ? (
+              <Image source={CATEGORY_IMAGES[category]} style={styles.categoryImage} contentFit="cover" transition={200} />
+            ) : (
+              <View style={[styles.categoryImage, styles.categoryColorCard]} />
+            )}
             <Text style={styles.categoryName}>{category}</Text>
             <AnimatedNumber
               value={counts.get(category) ?? 0}
@@ -345,7 +339,18 @@ export default function HomeScreen() {
             />
           </Pressable>
         ))}
-      </ScrollView>
+      </View>
+      {categories.length > 4 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRow}>
+          {categories.slice(4).map((category) => (
+            <Pressable key={category} accessibilityRole="button" onPress={() => goCategory(category)}
+              style={({ pressed }) => [styles.categoryChip, pressed ? styles.pressed : null]}>
+              <Text style={styles.categoryName}>{category}</Text>
+              <Text style={styles.categoryCount}>{counts.get(category) ?? 0}{CATEGORY_UNITS[category] ?? '件'}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : null}
 
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>我的单品</Text>
@@ -379,11 +384,15 @@ const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   listContent: { paddingHorizontal: spacing.screenHorizontal, paddingBottom: 24 },
+  brandBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
+  brandName: { fontSize: 28, fontWeight: '700', color: colors.text, letterSpacing: 2 },
+  brandSub: { fontSize: 11, color: colors.accent, letterSpacing: 2, marginTop: 2 },
+  brandAdd: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.brandRed, alignItems: 'center', justifyContent: 'center' },
   greeting: {
-    fontSize: 30,
+    fontSize: 22,
     fontWeight: '700',
-    color: colors.primary,
-    marginTop: 12,
+    color: colors.text,
+    marginTop: 16,
   },
   subtitle: { fontSize: 14, color: colors.textSecondary, marginTop: 6 },
   searchPill: {
@@ -395,12 +404,13 @@ const makeStyles = (colors: ThemeColors) =>
     minHeight: 44,
     paddingHorizontal: 16,
     marginTop: 16,
-    alignSelf: 'flex-start',
-    paddingRight: 28,
+    alignSelf: 'stretch',
   },
   searchPlaceholder: { fontSize: 14, color: colors.textMuted },
   pressed: { opacity: 0.75 },
+  heroImage: { position: 'absolute', right: 0, top: 0, bottom: 0, width: '46%', borderTopRightRadius: radius.card, borderBottomRightRadius: radius.card },
   hero: {
+    overflow: 'hidden',
     borderRadius: radius.card,
     padding: 18,
     marginTop: 18,
@@ -410,7 +420,7 @@ const makeStyles = (colors: ThemeColors) =>
   heroTopRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   heroTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
   heroBadge: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.brandRed,
     borderRadius: radius.chip,
     paddingHorizontal: 10,
     paddingVertical: 3,
@@ -421,17 +431,17 @@ const makeStyles = (colors: ThemeColors) =>
     color: colors.textSecondary,
     marginTop: 12,
     lineHeight: 21,
-    maxWidth: '78%',
+    maxWidth: '52%',
   },
   heroButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.brandRed,
     borderRadius: radius.chip,
     paddingHorizontal: 16,
     minHeight: 36,
-    alignSelf: 'flex-end',
+    alignSelf: 'flex-start',
     justifyContent: 'center',
     marginTop: 14,
   },
@@ -459,14 +469,22 @@ const makeStyles = (colors: ThemeColors) =>
   reminderName: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.text },
   reminderDue: { fontSize: 13, color: colors.textSecondary },
   reminderOverdue: { color: '#C93A4B', fontWeight: '700' },
-  categoryRow: { flexDirection: 'row', gap: 10, marginTop: spacing.sectionGap, paddingRight: 4 },
+  categoryGrid: { flexDirection: 'row', gap: 10, marginTop: spacing.sectionGap },
+  categoryRow: { flexDirection: 'row', gap: 10, marginTop: 10, paddingRight: 4 },
   categoryBlock: {
-    width: 82,
-    backgroundColor: colors.primarySoft,
+    flex: 1,
+    backgroundColor: colors.primarySofter,
     borderRadius: radius.cardSmall,
     alignItems: 'center',
-    paddingVertical: 16,
-    gap: 5,
+    paddingBottom: 10,
+    gap: 3,
+    overflow: 'hidden',
+  },
+  categoryImage: { width: '100%', aspectRatio: 0.95, marginBottom: 6 },
+  categoryColorCard: { backgroundColor: colors.primarySoft },
+  categoryChip: {
+    backgroundColor: colors.primarySoft, borderRadius: radius.cardSmall,
+    alignItems: 'center', paddingVertical: 12, paddingHorizontal: 18, gap: 3,
   },
   categoryName: { fontSize: 15, fontWeight: '600', color: colors.text },
   categoryCount: { fontSize: 12, color: colors.textSecondary },
