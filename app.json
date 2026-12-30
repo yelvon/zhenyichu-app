@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "珍衣橱",
+    "name": "倩衣间",
     "slug": "zhenyichu-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -25,8 +25,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "珍衣橱需要访问相册，帮你给单品选一张照片。",
-          "cameraPermission": "珍衣橱需要使用相机，帮你拍下单品照片。"
+          "photosPermission": "倩衣间需要访问相册，帮你给单品选一张照片。",
+          "cameraPermission": "倩衣间需要使用相机，帮你拍下单品照片。"
         }
       ],
       "expo-sqlite",

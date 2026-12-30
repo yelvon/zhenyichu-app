@@ -115,7 +115,7 @@ export async function exportBackup(
     customCategories,
   );
   const stamp = backup.exportedAt.slice(0, 10).replace(/-/g, '');
-  const uri = `${FileSystem.cacheDirectory}zhenyichu-backup-${stamp}.json`;
+  const uri = `${FileSystem.cacheDirectory}qianyijian-backup-${stamp}.json`;
   await FileSystem.writeAsStringAsync(uri, JSON.stringify(backup), {
     encoding: FileSystem.EncodingType.UTF8,
   });
@@ -125,7 +125,7 @@ export async function exportBackup(
   }
   await Sharing.shareAsync(uri, {
     mimeType: 'application/json',
-    dialogTitle: '保存珍衣橱备份',
+    dialogTitle: '保存倩衣间备份',
     UTI: 'public.json',
   });
 }
@@ -143,7 +143,7 @@ export function parseBackup(text: string): BackupFile {
     throw new Error('这个文件不是有效的备份（解析失败）。');
   }
   if (!isRecord(raw) || raw.app !== 'zhenyichu' || raw.version !== 1) {
-    throw new Error('这个文件不是珍衣橱的备份文件。');
+    throw new Error('这个文件不是倩衣间的备份文件。');
   }
   if (!Array.isArray(raw.items) || !Array.isArray(raw.outfits)) {
     throw new Error('备份文件内容不完整。');
