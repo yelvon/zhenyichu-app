@@ -326,8 +326,8 @@ export default function HomeScreen() {
         {categories.slice(0, 4).map((category) => (
           <Pressable key={category} accessibilityRole="button" onPress={() => goCategory(category)}
             style={({ pressed }) => [styles.categoryBlock, pressed ? styles.pressed : null]}>
-            {CATEGORY_IMAGES[category] ? (
-              <Image source={CATEGORY_IMAGES[category]} style={styles.categoryImage} contentFit="cover" transition={200} />
+            {CATEGORY_IMAGES[themeId][category] ? (
+              <Image source={CATEGORY_IMAGES[themeId][category]} style={styles.categoryImage} contentFit="cover" transition={200} />
             ) : (
               <View style={[styles.categoryImage, styles.categoryColorCard]} />
             )}

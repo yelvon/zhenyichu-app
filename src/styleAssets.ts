@@ -23,10 +23,24 @@ export const STYLE_ASSETS: Record<ThemeId, StyleAssets> = {
     preview: { uri: STYLE_IMAGES['preview-macaron.jpg'] },
   },
 };
-/** 一级分类入口图（categories.webp 四格切分 + 首饰裁切）；自定义分类无图走色卡 */
-export const CATEGORY_IMAGES: Record<string, ImageSource> = {
-  服装: { uri: STYLE_IMAGES['cat-clothes.jpg'] },
-  鞋子: { uri: STYLE_IMAGES['cat-shoes.jpg'] },
-  包包: { uri: STYLE_IMAGES['cat-bags.jpg'] },
-  首饰: { uri: STYLE_IMAGES['cat-jewelry.jpg'] },
+/** 一级分类入口图：每套风格一张四格生图切分（左上服装/右上鞋子/左下包包/右下首饰），随风格切换；自定义分类无图走色卡 */
+export const CATEGORY_IMAGES: Record<ThemeId, Record<string, ImageSource>> = {
+  french: {
+    服装: { uri: STYLE_IMAGES['cat-french-clothes.jpg'] },
+    鞋子: { uri: STYLE_IMAGES['cat-french-shoes.jpg'] },
+    包包: { uri: STYLE_IMAGES['cat-french-bags.jpg'] },
+    首饰: { uri: STYLE_IMAGES['cat-french-jewelry.jpg'] },
+  },
+  romantic: {
+    服装: { uri: STYLE_IMAGES['cat-romantic-clothes.jpg'] },
+    鞋子: { uri: STYLE_IMAGES['cat-romantic-shoes.jpg'] },
+    包包: { uri: STYLE_IMAGES['cat-romantic-bags.jpg'] },
+    首饰: { uri: STYLE_IMAGES['cat-romantic-jewelry.jpg'] },
+  },
+  macaron: {
+    服装: { uri: STYLE_IMAGES['cat-macaron-clothes.jpg'] },
+    鞋子: { uri: STYLE_IMAGES['cat-macaron-shoes.jpg'] },
+    包包: { uri: STYLE_IMAGES['cat-macaron-bags.jpg'] },
+    首饰: { uri: STYLE_IMAGES['cat-macaron-jewelry.jpg'] },
+  },
 };
