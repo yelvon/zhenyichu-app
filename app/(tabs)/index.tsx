@@ -156,8 +156,8 @@ export default function HomeScreen() {
     <View>
       <View style={styles.brandBar}>
         <View>
-          <Text style={styles.brandName}>珍衣橱</Text>
-          <Text style={styles.brandSub}>ZHEN YI CHU · 我的衣橱</Text>
+          <Text style={styles.brandName}>倩衣间</Text>
+          <Text style={styles.brandSub}>QIAN YI JIAN · 女性衣橱管理</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="添加单品" onPress={() => router.push('/add')} style={styles.brandAdd}>
           <Ionicons name="add" size={22} color="#FFFFFF" />

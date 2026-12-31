@@ -221,7 +221,7 @@ export default function VaultScreen() {
     if (!permission.granted) {
       Alert.alert(
         source === 'camera' ? '需要相机权限' : '需要相册权限',
-        '请在系统设置里允许珍衣橱访问后再试。',
+        '请在系统设置里允许倩衣间访问后再试。',
       );
       return;
     }

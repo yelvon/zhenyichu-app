@@ -209,7 +209,7 @@ export default function BatchAddScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.intro}>
-          先选类目，再从相册多选照片，一次把一柜子衣服搬进珍衣橱。
+          先选类目，再从相册多选照片，一次把一柜子衣服搬进倩衣间。
           名字、颜色、价格不用现在填，之后逐件补就行。
         </Text>
 
