@@ -154,25 +154,27 @@ const demo = (
 ): WardrobeItem => ({ ...item, isDemo: true });
 
 export const DEMO_ITEMS: WardrobeItem[] = [
-  demo({ id: 'demo-1', name: '驼色长款大衣', category: '服装', subcategory: '大衣', colorName: '驼色', gradient: ['#E3C491', '#C8A165'], price: 1299, seasons: ['秋', '冬'], status: '在家', tileHeight: 196 }),
-  demo({ id: 'demo-2', name: '奶油羊毛大衣', category: '服装', subcategory: '大衣', colorName: '米色', gradient: ['#F3EAD9', '#E0D0B4'], price: 1580, seasons: ['秋', '冬'], status: '在家', tileHeight: 158 }),
-  demo({ id: 'demo-3', name: '米色经典大衣', category: '服装', subcategory: '大衣', colorName: '米色', gradient: ['#EFE3D2', '#D9C4A5'], price: 999, seasons: ['秋', '冬'], status: '换季收纳', tileHeight: 210 }),
-  demo({ id: 'demo-4', name: '千鸟格大衣', category: '服装', subcategory: '大衣', colorName: '黑色', gradient: ['#8E888C', '#4A4448'], price: 1160, seasons: ['秋', '冬'], status: '在家', tileHeight: 176 }),
-  demo({ id: 'demo-5', name: '慵懒粉色针织毛衣', category: '服装', subcategory: '毛衣', colorName: '粉色', gradient: ['#FBD3DE', '#F2A7BC'], price: 199, seasons: ['秋', '冬'], status: '在家', tileHeight: 150 }),
-  demo({ id: 'demo-6', name: '粉色小香风短外套', category: '服装', subcategory: '外套', colorName: '粉色', gradient: ['#FADFE9', '#EFA8C0'], price: 459, seasons: ['春', '秋'], status: '在家', tileHeight: 188 }),
-  demo({ id: 'demo-7', name: '白色短款羽绒外套', category: '服装', subcategory: '外套', colorName: '白色', gradient: ['#FDFBF9', '#E9E2DC'], price: 699, seasons: ['冬'], status: '送洗中', tileHeight: 164 }),
-  demo({ id: 'demo-8', name: '法式白色连衣裙', category: '服装', subcategory: '连衣裙', colorName: '白色', gradient: ['#FBF7F2', '#EFE6DA'], price: 329, seasons: ['春', '夏'], status: '在家', tileHeight: 220 }),
-  demo({ id: 'demo-9', name: '法式尖头白色高跟鞋', category: '鞋子', subcategory: '高跟鞋', colorName: '白色', gradient: ['#F7F1EA', '#E4D8CB'], price: 329, seasons: ['春', '夏', '秋'], status: '在家', tileHeight: 148 }),
-  demo({ id: 'demo-10', name: '米色乐福单鞋', category: '鞋子', subcategory: '单鞋', colorName: '米色', gradient: ['#EFDFC6', '#DCC39E'], price: 289, seasons: ['春', '秋'], status: '在家', tileHeight: 168 }),
-  demo({ id: 'demo-11', name: '米色手提包', category: '包包', subcategory: '手提包', colorName: '米色', gradient: ['#F0E2CC', '#D8BE96'], price: 899, seasons: ['春', '夏', '秋', '冬'], status: '在家', tileHeight: 182 }),
-  demo({ id: 'demo-12', name: '粉色斜挎小包', category: '包包', subcategory: '斜挎包', colorName: '粉色', gradient: ['#FBD9E4', '#F0A3BC'], price: 520, seasons: ['春', '夏'], status: '借出', tileHeight: 142 }),
-  demo({ id: 'demo-13', name: '经典珍珠项链', category: '首饰', subcategory: '项链', colorName: '白色', gradient: ['#FBF3EC', '#EAD9C8'], price: 288, seasons: ['春', '夏', '秋', '冬'], status: '在家', tileHeight: 156 }),
-  demo({ id: 'demo-14', name: '金色细手链', category: '首饰', subcategory: '手链', colorName: '金色', gradient: ['#F2E3AC', '#DDB84F'], price: 1280, seasons: ['春', '夏', '秋', '冬'], status: '在家', tileHeight: 136 }),
+  demo({ id: 'demo-1', name: '驼色羊毛大衣', category: '服装', subcategory: '大衣', colorName: '驼色', gradient: ['#E3C491', '#C8A165'], price: 1899, seasons: ['秋', '冬'], status: '在家', tileHeight: 220 }),
+  demo({ id: 'demo-2', name: '米白系带长大衣', category: '服装', subcategory: '大衣', colorName: '米色', gradient: ['#F3EAD9', '#E0D0B4'], price: 1299, seasons: ['秋', '冬'], status: '换季收纳', storageBox: '2号箱', tileHeight: 210 }),
+  demo({ id: 'demo-3', name: '粉色针织毛衣', category: '服装', subcategory: '毛衣', colorName: '粉色', gradient: ['#FBD3DE', '#F2A7BC'], price: 399, seasons: ['秋', '冬'], status: '在家', tileHeight: 180 }),
+  demo({ id: 'demo-4', name: '酒红百褶裙', category: '服装', subcategory: '裙子', colorName: '红色', gradient: ['#E06877', '#8E2434'], price: 499, seasons: ['春', '秋', '冬'], status: '在家', tileHeight: 200 }),
+  demo({ id: 'demo-5', name: '米白小香风短外套', category: '服装', subcategory: '外套', colorName: '米色', gradient: ['#F3EAD9', '#D9C4A5'], price: 759, seasons: ['春', '秋'], status: '在家', tileHeight: 190 }),
+  demo({ id: 'demo-6', name: '浅蓝长袖衬衫', category: '服装', subcategory: '上衣', colorName: '蓝色', gradient: ['#D6E6F5', '#9DBEDD'], price: 299, seasons: ['春', '夏', '秋'], status: '在家', tileHeight: 175 }),
+  demo({ id: 'demo-7', name: '米色高腰阔腿裤', category: '服装', subcategory: '裤子', colorName: '米色', gradient: ['#EFE3D2', '#D9C4A5'], price: 429, seasons: ['春', '夏', '秋'], status: '在家', tileHeight: 205 }),
+  demo({ id: 'demo-8', name: '白色碎花连衣裙', category: '服装', subcategory: '连衣裙', colorName: '白色', gradient: ['#FBF7F2', '#EFE6DA'], price: 529, seasons: ['春', '夏'], status: '在家', tileHeight: 220 }),
+  demo({ id: 'demo-9', name: '鼠尾草绿针织开衫', category: '服装', subcategory: '毛衣', colorName: '绿色', gradient: ['#DCE8D8', '#A8BFA5'], price: 359, seasons: ['春', '秋'], status: '在家', tileHeight: 180 }),
+  demo({ id: 'demo-10', name: '裸色尖头高跟鞋', category: '鞋子', subcategory: '高跟鞋', colorName: '裸色', gradient: ['#F7E8DC', '#E0C3AC'], price: 399, seasons: ['春', '夏', '秋'], status: '在家', tileHeight: 160 }),
+  demo({ id: 'demo-11', name: '棕色乐福鞋', category: '鞋子', subcategory: '单鞋', colorName: '棕色', gradient: ['#D9B48F', '#9A6B45'], price: 649, seasons: ['春', '秋', '冬'], status: '在家', tileHeight: 165 }),
+  demo({ id: 'demo-12', name: '焦糖色手提包', category: '包包', subcategory: '手提包', colorName: '焦糖色', gradient: ['#E3B98A', '#B97F4E'], price: 689, seasons: ['春', '夏', '秋', '冬'], status: '在家', tileHeight: 185 }),
+  demo({ id: 'demo-13', name: '米白托特包', category: '包包', subcategory: '托特包', colorName: '米色', gradient: ['#F0E2CC', '#D8BE96'], price: 599, seasons: ['春', '夏', '秋', '冬'], status: '在家', tileHeight: 185 }),
+  demo({ id: 'demo-14', name: '珍珠项链', category: '首饰', subcategory: '项链', colorName: '白色', gradient: ['#FBF3EC', '#EAD9C8'], price: 459, seasons: ['春', '夏', '秋', '冬'], status: '在家', material: '珍珠', tileHeight: 170 }),
 ];
 
-/** 首页「今日穿搭」轮换文案（演示） */
-export const DEMO_OUTFITS: { title: string; items: string }[] = [
-  { title: '今日穿搭', items: '驼色长款大衣 · 法式白色连衣裙 · 米色手提包' },
-  { title: '今日穿搭', items: '粉色小香风短外套 · 米色乐福单鞋 · 粉色斜挎小包' },
-  { title: '今日穿搭', items: '千鸟格大衣 · 经典珍珠项链 · 法式尖头白色高跟鞋' },
+/** 演示穿搭：冬日约会 ¥3885 / 通勤气质 ¥2136 / 春日出游 ¥1946，id 带 demo- 前缀便于清除与备份隔离 */
+export const DEMO_OUTFITS_SEED: Outfit[] = [
+  { id: 'demo-outfit-1', name: '冬日约会', itemIds: ['demo-1', 'demo-3', 'demo-4', 'demo-10', 'demo-12'], createdAt: 0, updatedAt: 0 },
+  { id: 'demo-outfit-2', name: '通勤气质', itemIds: ['demo-5', 'demo-6', 'demo-7', 'demo-11'], createdAt: 0, updatedAt: 0 },
+  { id: 'demo-outfit-3', name: '春日出游', itemIds: ['demo-8', 'demo-9', 'demo-13', 'demo-14'], createdAt: 0, updatedAt: 0 },
 ];
+
+export const isDemoOutfitId = (id: string): boolean => id.startsWith('demo-outfit-');

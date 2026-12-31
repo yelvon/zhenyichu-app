@@ -11,6 +11,7 @@ import * as SQLite from 'expo-sqlite';
 
 import {
   DEMO_ITEMS,
+  DEMO_OUTFITS_SEED,
   type Category,
   type CustomCategory,
   type ItemStatus,
@@ -22,6 +23,7 @@ import {
   type WearLogEntry,
 } from '../data/demoItems';
 import { photoUri } from '../lib/photos';
+import { DEMO_IMAGE_BY_ID } from '../demoImages';
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
@@ -159,25 +161,66 @@ export async function setMeta(key: string, value: string): Promise<void> {
 }
 
 /**
- * 首次启动种入 14 件演示数据并打标。
- * meta.seeded 一旦写入就永不再种——用户清空演示后重启不会回来。
+ * 首次启动种入演示数据（14件带图单品+3套穿搭）并打标；
+ * 已种过旧版演示且未清除的用户升级为新版演示；已清除的不再种回。
  */
 async function seedIfFirstLaunch(db: SQLite.SQLiteDatabase): Promise<void> {
   const seeded = await getMeta(db, 'seeded');
-  if (seeded) return;
+  const demoVersion = await getMeta(db, 'demo_version');
+  if (seeded && demoVersion === '2') return;
+  const cleared = await getMeta(db, 'demo_cleared');
   const now = Date.now();
   await db.withTransactionAsync(async () => {
-    for (const [index, item] of DEMO_ITEMS.entries()) {
-      await insertItemRow(db, {
-        ...item,
-        createdAt: now - index * 1000,
-        updatedAt: now - index * 1000,
-      });
+    if (seeded && !cleared) {
+      const row = await db.getFirstAsync<{ n: number }>(
+        'SELECT COUNT(*) AS n FROM items WHERE is_demo = 1',
+      );
+      if (!row || row.n === 0) {
+        await db.runAsync(
+          "INSERT INTO meta (key, value) VALUES ('demo_version', '2') ON CONFLICT(key) DO UPDATE SET value = '2'",
+        );
+        return;
+      }
+      await db.runAsync(
+        'DELETE FROM outfit_items WHERE item_id IN (SELECT id FROM items WHERE is_demo = 1)',
+      );
+      await db.runAsync(
+        'DELETE FROM wear_log WHERE item_id IN (SELECT id FROM items WHERE is_demo = 1)',
+      );
+      await db.runAsync(
+        'DELETE FROM item_documents WHERE item_id IN (SELECT id FROM items WHERE is_demo = 1)',
+      );
+      await db.runAsync("DELETE FROM outfits WHERE id LIKE 'demo-outfit-%'");
+      await db.runAsync('DELETE FROM items WHERE is_demo = 1');
     }
-    await db.runAsync('INSERT INTO meta (key, value) VALUES (?, ?)', [
-      'seeded',
-      '1',
-    ]);
+    if (!cleared) {
+      for (const [index, item] of DEMO_ITEMS.entries()) {
+        await insertItemRow(db, {
+          ...item,
+          createdAt: now - index * 1000,
+          updatedAt: now - index * 1000,
+        });
+      }
+      for (const [index, outfit] of DEMO_OUTFITS_SEED.entries()) {
+        const ts = now - index * 1000;
+        await db.runAsync(
+          'INSERT OR IGNORE INTO outfits (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)',
+          [outfit.id, outfit.name, ts, ts],
+        );
+        for (const [position, itemId] of outfit.itemIds.entries()) {
+          await db.runAsync(
+            'INSERT OR IGNORE INTO outfit_items (outfit_id, item_id, position) VALUES (?, ?, ?)',
+            [outfit.id, itemId, position],
+          );
+        }
+      }
+    }
+    await db.runAsync(
+      "INSERT INTO meta (key, value) VALUES ('seeded', '1') ON CONFLICT(key) DO UPDATE SET value = '1'",
+    );
+    await db.runAsync(
+      "INSERT INTO meta (key, value) VALUES ('demo_version', '2') ON CONFLICT(key) DO UPDATE SET value = '2'",
+    );
   });
 }
 
@@ -234,7 +277,7 @@ function rowToItem(row: ItemRow): WardrobeItem {
     statusSince: row.status_since ?? undefined,
     expectedReturn: row.expected_return ?? undefined,
     photoPath: row.photo_path ?? undefined,
-    imageUri: row.photo_path ? photoUri(row.photo_path) : undefined,
+    imageUri: row.photo_path ? photoUri(row.photo_path) : row.is_demo === 1 ? DEMO_IMAGE_BY_ID[row.id] : undefined,
     tileHeight: row.tile_height,
     isDemo: row.is_demo === 1,
     incomplete: row.is_incomplete === 1,
@@ -402,6 +445,7 @@ export async function deleteDemoItems(): Promise<void> {
     await db.runAsync(
       'DELETE FROM item_documents WHERE item_id IN (SELECT id FROM items WHERE is_demo = 1)',
     );
+    await db.runAsync("DELETE FROM outfits WHERE id LIKE 'demo-outfit-%'");
     await db.runAsync('DELETE FROM items WHERE is_demo = 1');
     await db.runAsync(
       'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
