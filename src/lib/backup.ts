@@ -68,8 +68,9 @@ export async function buildBackup(
   documents: ItemDocument[] = [],
   customCategories: CustomCategory[] = [],
 ): Promise<BackupFile> {
+  const demoIds = new Set(items.filter((i) => i.isDemo).map((i) => i.id));
   const backupItems: BackupItem[] = [];
-  for (const item of items) {
+  for (const item of items.filter((i) => !i.isDemo)) {
     const { imageUri: _imageUri, photoPath, ...rest } = item;
     const photoBase64 = await readPhotoBase64(photoPath);
     backupItems.push({
@@ -79,7 +80,7 @@ export async function buildBackup(
     });
   }
   const backupDocuments: BackupDocument[] = [];
-  for (const doc of documents) {
+  for (const doc of documents.filter((d) => !demoIds.has(d.itemId))) {
     const { imageUri: _imageUri, photoPath, ...rest } = doc;
     backupDocuments.push({
       ...rest,
@@ -92,8 +93,8 @@ export async function buildBackup(
     version: 1,
     exportedAt: new Date().toISOString(),
     items: backupItems,
-    outfits,
-    wearLog,
+    outfits: outfits.filter((o) => !o.id.startsWith('demo-outfit-')).map((o) => ({ ...o, itemIds: o.itemIds.filter((id) => !demoIds.has(id)) })),
+    wearLog: wearLog.filter((e) => !demoIds.has(e.itemId)),
     documents: backupDocuments,
     customCategories,
   };
@@ -266,7 +267,7 @@ export async function materializeBackupItems(
 ): Promise<WardrobeItem[]> {
   const items: WardrobeItem[] = [];
   for (const backupItem of backup.items) {
-    if (skipIds.has(backupItem.id)) continue;
+    if (backupItem.isDemo || skipIds.has(backupItem.id)) continue;
     const { photoBase64, photoExt, ...rest } = backupItem;
     const photoPath = photoBase64
       ? await writePhotoBase64(photoBase64, photoExt ?? 'jpg')

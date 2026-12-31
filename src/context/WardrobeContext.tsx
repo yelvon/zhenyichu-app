@@ -639,10 +639,12 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     setItems((prev) => prev.filter((item) => !item.isDemo));
     setWearLog((prev) => prev.filter((entry) => !demoIds.has(entry.itemId)));
     setOutfits((prev) =>
-      prev.map((outfit) => ({
-        ...outfit,
-        itemIds: outfit.itemIds.filter((itemId) => !demoIds.has(itemId)),
-      })),
+      prev
+        .filter((outfit) => !outfit.id.startsWith('demo-outfit-'))
+        .map((outfit) => ({
+          ...outfit,
+          itemIds: outfit.itemIds.filter((itemId) => !demoIds.has(itemId)),
+        })),
     );
   }, [items, documents]);
 
