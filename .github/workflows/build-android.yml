@@ -47,7 +47,40 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: gradle-${{ runner.os }}-
 
-      - name: Build release APK (debug-signed, internal testing)
+      - name: Decode release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > android/app/release.p12
+          ls -l android/app/release.p12
+
+      - name: Patch signing config
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          p = "android/app/build.gradle"
+          s = open(p).read()
+          pw = os.environ["KEYSTORE_PASSWORD"]
+          alias = os.environ["KEY_ALIAS"]
+          release = (
+              "        release {\n"
+              "            storeFile file('release.p12')\n"
+              f"            storePassword '{pw}'\n"
+              f"            keyAlias '{alias}'\n"
+              f"            keyPassword '{pw}'\n"
+              "            storeType 'PKCS12'\n"
+              "        }\n"
+          )
+          s = s.replace("signingConfigs {", "signingConfigs {\n" + release, 1)
+          s = s.replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.release")
+          open(p, "w").write(s)
+          print("patched")
+          PY
+
+      - name: Build release APK (release-signed)
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon
 
